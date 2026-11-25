@@ -79,6 +79,8 @@ class ToolDockManager(QObject):
             slim = SlimDockTitleBar(dock)
             slim.refreshClicked.connect(self.refreshRequested.emit)
             self._slim_title[dock] = slim
+            slim.hide()  # a child of the dock: until it IS the title bar it would
+            #              be drawn over the dock's content (top-left corner)
             dock.setTitleBarWidget(self._empty_title[dock])
             dock.dockLocationChanged.connect(self.schedule_update)
             dock.topLevelChanged.connect(self.schedule_update)
@@ -134,8 +136,13 @@ class ToolDockManager(QObject):
         for dock in self.docks:
             grouped = (not dock.isFloating()) and bool(self.main_window.tabifiedDockWidgets(dock))
             wanted = self._empty_title[dock] if grouped else self._slim_title[dock]
+            other = self._slim_title[dock] if grouped else self._empty_title[dock]
             if dock.titleBarWidget() is not wanted:
+                # Qt doesn't hide the title bar it lets go of: it stays a
+                # visible child of the dock, on top of the content
                 dock.setTitleBarWidget(wanted)
+            other.hide()
+            wanted.show()
 
     def _button(self, index):
         while len(self._overlay_buttons) <= index:

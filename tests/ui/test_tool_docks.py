@@ -55,6 +55,14 @@ def test_lone_or_floating_dock_gets_slim_title_and_back(editor, qtbot):
     qtbot.waitUntil(lambda: type(cache.titleBarWidget()).__name__ == "SlimDockTitleBar", timeout=2000)
     cache.setFloating(False)
     qtbot.waitUntil(lambda: type(cache.titleBarWidget()).__name__ == "QWidget", timeout=2000)
+    # the slim bar it no longer uses must not stay drawn over the dock's content
+    qtbot.wait(50)
+    slim = editor.tool_dock_manager._slim_title[cache]
+    assert not slim.isVisible()
+    for key, dock in editor.tool_docks.items():
+        for bar in (editor.tool_dock_manager._slim_title[dock], editor.tool_dock_manager._empty_title[dock]):
+            if bar is not dock.titleBarWidget():
+                assert bar.isHidden(), (key, type(bar).__name__)
 
 
 def test_view_menu_lists_each_tool_and_fullscreen(shell, editor):
