@@ -38,13 +38,24 @@ def app_dir():
     return os.path.join(os.path.dirname(here), "app")
 
 
+def dev_python() -> str:
+    """A checkout: the program runs with ITS venv (venv\\ at the repository
+    root, with keyring and the rest), not with the launcher's own
+    launcher\\venv, which only has what the launcher needs."""
+    for rel in (("venv", "Scripts", "python.exe"), ("venv", "bin", "python")):
+        path = os.path.join(ROOT_DIR, *rel)
+        if os.path.exists(path):
+            return path
+    return sys.executable
+
+
 def program_argv(*args) -> list:
     override = os.environ.get("WATPRO_APP_EXE")
     if override:
         return [override, *args]
     folder = app_dir()
     if folder is None:
-        return [sys.executable, os.path.join(ROOT_DIR, "run.py"), *args]
+        return [dev_python(), os.path.join(ROOT_DIR, "run.py"), *args]
     for name in EXE_NAMES:
         path = os.path.join(folder, name)
         if os.path.exists(path):

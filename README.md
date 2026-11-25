@@ -82,6 +82,7 @@ Build (Windows), with its own venv `launcher\venv`:
 
 ```bat
 launcher\install.bat   :: once / to update: creates launcher\venv, installs launcher\requirements.txt
+launcher\run.bat       :: run from the checkout (= python -m launcher from the root)
 launcher\build.bat     :: -> dist\launcher\launcher.exe
 ```
 

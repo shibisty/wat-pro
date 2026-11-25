@@ -7,7 +7,7 @@ from launcher import target
 
 def test_dev_checkout_runs_run_py():
     argv = target.program_argv("--project", "P")
-    assert argv[0] == sys.executable and argv[1].endswith("run.py") and argv[2:] == ["--project", "P"]
+    assert argv[0] == target.dev_python() and argv[1].endswith("run.py") and argv[2:] == ["--project", "P"]
 
 
 def test_env_override(monkeypatch):
@@ -34,3 +34,12 @@ def test_store_layout_same_folder(tmp_path, monkeypatch):
     monkeypatch.setattr(sys, "executable", str(tmp_path / "launcher.exe"))
     assert target.program_argv() == [str(tmp_path / "WAT Pro.exe")]
     assert target.program_version() == "?"  # no version.json
+
+
+def test_dev_python_prefers_program_venv(tmp_path, monkeypatch):
+    monkeypatch.setattr(target, "ROOT_DIR", str(tmp_path))
+    assert target.dev_python() == sys.executable
+    py = tmp_path / "venv" / "Scripts" / "python.exe"
+    py.parent.mkdir(parents=True)
+    py.write_text("")
+    assert target.dev_python() == str(py)
