@@ -79,7 +79,6 @@ def run_headless(scenario_id: str, project_id: str = None):
     """
     from PyQt6.QtCore import QUrl
     from PyQt6.QtWebEngineWidgets import QWebEngineView
-    from PyQt6.QtWebEngineCore import QWebEngineProfile
 
     from .core.scenario_runner import ScenarioRunner
     from .core.i18n import ACCEPT_LANGUAGE_MAP, NAVIGATOR_LOCALE_MAP
@@ -106,7 +105,12 @@ def run_headless(scenario_id: str, project_id: str = None):
         print(f"Сценарий id={scenario_id} не найден", file=sys.stderr)
         sys.exit(1)
 
-    profile = QWebEngineProfile()  # anonymous constructor = off-the-record, a fresh session
+    # off-the-record, or a throw-away named profile when the scenario has
+    # extensions (web/extension_session.py)
+    from .web.extension_session import ExtensionSession, purge_stale
+    purge_stale()
+    ext_session = ExtensionSession(project_id, scenario)
+    profile = ext_session.create_profile()
     interceptor = HeaderInterceptor()
     configure_profile(profile, interceptor, ACCEPT_LANGUAGE_MAP["en"], NAVIGATOR_LOCALE_MAP["en"], "light")
 
@@ -154,8 +158,18 @@ def run_headless(scenario_id: str, project_id: str = None):
             print(f"Не удалось отправить уведомление: {e}", file=sys.stderr)
 
         conn.close()
-        # exit code = result, so Task Scheduler (and tests/CI) can see a failed run
-        app.exit(0 if success else 1)
+        code = 0 if success else 1  # exit code = result, so Task Scheduler (and tests/CI) see a failed run
+
+        def save_and_exit():
+            ext_session.harvest()
+            app.exit(code)
+
+        if ext_session.uses_extensions:
+            # chrome.storage writes reach the disk a moment after the last step
+            from PyQt6.QtCore import QTimer
+            QTimer.singleShot(700, save_and_exit)
+        else:
+            save_and_exit()
 
     def on_load_finished(ok):
         if not ok:
@@ -172,14 +186,22 @@ def run_headless(scenario_id: str, project_id: str = None):
         )
 
     url = (scenario.get("url") or "").strip()
-    if not url:
-        log("У сценария не задан URL — нечего открывать", "error")
-        finish(False)
-    else:
-        if not url.startswith(("http://", "https://")):
-            url = "https://" + url
+
+    def open_start_page(loaded=(), errors=()):
+        for entry, _info in loaded:
+            log(f"Extension on: {entry['name']}")
+        for entry, message in errors:
+            log(f"Extension failed: {entry['name'] if entry else '?'}: {message}", "error")
+        if not url:
+            log("У сценария не задан URL — нечего открывать", "error")
+            finish(False)
+            return
+        full = url if url.startswith(("http://", "https://")) else "https://" + url
         view.page().loadFinished.connect(on_load_finished)
-        view.load(QUrl(url))
+        view.load(QUrl(full))
+
+    ext_session.ready.connect(open_start_page)
+    ext_session.start()
 
     sys.exit(app.exec())
 

@@ -1,0 +1,11 @@
+{
+  "manifest_version": 3,
+  "name": "__MSG_extName__",
+  "default_locale": "en",
+  "version": "1.2.0",
+  "description": "WAT Pro test extension: counts page loads in chrome.storage.local",
+  "permissions": ["storage"],
+  "background": {"service_worker": "bg.js"},
+  "action": {"default_popup": "popup.html", "default_icon": {"16": "icon16.png", "48": "icon48.png"}},
+  "content_scripts": [{"matches": ["<all_urls>"], "js": ["cs.js"], "run_at": "document_start"}]
+}

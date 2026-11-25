@@ -449,14 +449,28 @@ class ScenarioMixin:
 
     def _start_fresh_session(self):
         """
-        Creates a new anonymous (off-the-record) WebEngine profile —
-        separate cookies/cache/localStorage/IndexedDB, fully isolated from
-        previous state (e.g. an item left in the cart from the last run).
-        Swaps self.web_view.page() for a page on this new profile and
-        recreates ScenarioRunner (it was bound to the old page — its
-        loadStarted/loadFinished signals would be listening to the wrong one).
+        Creates a new browser profile for a run — separate
+        cookies/cache/localStorage/IndexedDB, fully isolated from previous
+        state (e.g. an item left in the cart from the last run). Without
+        extensions it is an anonymous off-the-record profile; with the
+        scenario's extensions it is a throw-away named profile (see
+        web/extension_session.py). Swaps self.web_view.page() for a page on
+        this new profile and recreates ScenarioRunner (it was bound to the
+        old page — its loadStarted/loadFinished signals would be listening
+        to the wrong one).
+
+        Returns the ExtensionSession: its ready() signal fires once the
+        extensions are loaded and on (at once when there are none).
         """
-        profile = QWebEngineProfile(self)  # anonymous constructor = off-the-record, in-memory
+        from ...core import project_context
+        from ...web.extension_session import ExtensionSession
+
+        previous = (getattr(self, "_ext_session", None), getattr(self, "_session_page", None))
+        scenario = {}
+        if getattr(self, "current_scenario_id", None):
+            scenario = scenarios_repo.get_scenario(self.current_scenario_id) or {}
+        ext_session = ExtensionSession(project_context.current_id(), scenario, self)
+        profile = ext_session.create_profile(self)
         configure_profile(
             profile,
             self.app.interceptor,
@@ -476,17 +490,47 @@ class ScenarioMixin:
         # garbage-collect them early, while the scenario is still running
         self._session_profile = profile
         self._session_page = new_page
+        self._ext_session = ext_session
+        self._dispose_session(*previous)
 
         # the runner was bound to the old page — recreate it
         self._scenario_runner = ScenarioRunner(new_page)
 
+        def on_ready(loaded, errors):
+            for entry, _info in loaded:
+                self.log(self.t("ext_log_loaded").format(name=entry["name"]), "ok")
+            for entry, message in errors:
+                name = entry["name"] if entry else "?"
+                self.log(self.t("ext_log_failed").format(name=name, error=message), "error")
+            if hasattr(self, "_refresh_extension_buttons"):
+                self._refresh_extension_buttons()
+
+        ext_session.ready.connect(on_ready)
+        ext_session.start()
+        return ext_session
+
+    def _dispose_session(self, old_session, old_page):
+        """Drops the previous run's page and profile (only ones a run
+        created — never the editor's own page) and saves its extension data."""
+        if hasattr(self, "_close_extension_popups"):
+            self._close_extension_popups()
+        if old_page is not None and old_page is not self.web_view.page():
+            old_page.deleteLater()
+        if old_session is not None:
+            old_session.dispose()
+
     def _cleanup_session(self):
         """Clean up cookies/cache of the used session — called when the
         scenario finishes (on top of the fact that the next run gets a
-        brand new profile regardless)."""
+        brand new profile regardless) — and save what the extensions
+        stored during the run."""
         if hasattr(self, "_session_profile"):
             self._session_profile.cookieStore().deleteAllCookies()
             self._session_profile.clearHttpCache()
+        ext_session = getattr(self, "_ext_session", None)
+        if ext_session is not None and ext_session.uses_extensions:
+            # chrome.storage writes land a moment after the last step
+            QTimer.singleShot(500, ext_session.harvest)
 
     # ---------------- Playing a scenario ----------------
     def play_scenario(self):
@@ -501,7 +545,7 @@ class ScenarioMixin:
             return
 
         self.log("=== Новая сессия: очищаю куки/кэш/localStorage перед запуском ===")
-        self._start_fresh_session()
+        ext_session = self._start_fresh_session()
 
         url = self.address_edit.text().strip()
 
@@ -512,14 +556,21 @@ class ScenarioMixin:
                 pass
             self._run_loaded_scenario(resume_from=0)
 
-        if url:
-            if not url.startswith(("http://", "https://")):
-                url = "https://" + url
-            self._session_page.loadFinished.connect(start_after_load)
-            self.web_view.load(QUrl(url))
+        def open_start_page(*_):
+            # extensions must be on before the first page, or their content
+            # scripts miss it
+            if url:
+                full = url if url.startswith(("http://", "https://")) else "https://" + url
+                self._session_page.loadFinished.connect(start_after_load)
+                self.web_view.load(QUrl(full))
+            else:
+                # no URL set — go straight to running (an empty page is already "loaded")
+                QTimer.singleShot(0, start_after_load)
+
+        if ext_session.uses_extensions:
+            ext_session.ready.connect(open_start_page)
         else:
-            # no URL set — go straight to running (an empty page is already "loaded")
-            QTimer.singleShot(0, start_after_load)
+            open_start_page()
 
     def pause_scenario(self):
         """Stop after the current step, WITHOUT cleaning up the session —
