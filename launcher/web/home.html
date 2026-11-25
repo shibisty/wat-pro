@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="$lang" dir="$dir">
+<head>
+<meta charset="utf-8">
+<!-- The launcher's start page. A placeholder for now: later it shows news /
+     release notes from the update server. Filled by launcher/window.py with
+     string.Template ($name placeholders). -->
+<style>
+  :root { color-scheme: $scheme; }
+  html, body { margin: 0; height: 100%; }
+  body { background: $bg; color: $text; font: 15px/1.5 "Segoe UI", system-ui, sans-serif;
+         display: flex; align-items: center; justify-content: center; user-select: none; }
+  .box { max-width: 560px; padding: 32px; text-align: center; }
+  .logo { width: 64px; height: 64px; margin: 0 auto 18px; border-radius: 16px; display: grid; place-items: center;
+          background: $primary; color: $on_primary; font: 700 30px "Segoe UI", sans-serif; }
+  h1 { margin: 0 0 6px; font-size: 28px; }
+  p { margin: 0; color: $muted; }
+</style>
+</head>
+<body>
+  <div class="box">
+    <div class="logo">W</div>
+    <h1>WAT Pro</h1>
+    <p>$subtitle</p>
+    <p style="margin-top:18px">$placeholder</p>
+  </div>
+</body>
+</html>

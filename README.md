@@ -65,10 +65,12 @@ python run_launcher.py        # the launcher (normal way to start)
 python run.py --project <id>  # the program directly with a project
 ```
 
-The launcher (`launcher/`, PyQt6 + an HTML interface over QWebChannel) shows
-versions, updates and what's new; **Start** opens the project list, where
-projects are created, imported/exported, duplicated or moved to the trash, and
-opened. A project opens as `run.py --project <id>` plus the **program launch
+The launcher (`launcher/`) is a Qt widgets window; HTML is used only for its
+start page (a placeholder for now — news/release notes later). The bottom bar
+shows versions and update status; **Start** opens the project window (the same
+one as File → Open project in the program), where projects are created,
+imported/exported, duplicated, renamed or moved to the trash, and opened;
+**Settings** is a Qt dialog. A project opens as `run.py --project <id>` plus the **program launch
 options** from the launcher settings (common for all projects: start page,
 scenario, language/theme, window, monitor, browser full screen, User-Agent,
 proxy, DevTools port, certificate errors, GPU, extra Chromium flags, log

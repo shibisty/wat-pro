@@ -26,14 +26,15 @@ def test_picker_lists_marks_current_and_protects_it(shell, qtbot):
     other = projects_repo.create_project("Picker other")
     dlg = ProjectPickerDialog(shell.project_id, shell.t, shell)
     qtbot.addWidget(dlg)
-    texts = [dlg.list.item(i).text() for i in range(dlg.list.count())]
-    assert any(shell.t("project_current_marker") in t for t in texts)
+    from PyQt6.QtWidgets import QLabel
+    badges = [lbl.text() for lbl in dlg.list.findChildren(QLabel) if lbl.objectName() == "projectItemBadge"]
+    assert badges == [shell.t("project_current_marker")]
+    assert "Picker other" in dlg.item_names()
     dlg._select(shell.project_id)
-    assert not dlg.delete_btn.isEnabled()  # can't delete the open project
-    dlg._select(other)
-    assert dlg.delete_btn.isEnabled()
+    dlg.delete_selected()  # refused for the open project, no question asked
+    assert projects_repo.get_project(shell.project_id) is not None
     dlg.search_edit.setText("picker oth")
-    assert dlg.list.count() == 1
+    assert dlg.item_names() == ["Picker other"]
     dlg.open_selected()
     assert dlg.chosen_id == other and dlg.result() == QDialog.DialogCode.Accepted
 

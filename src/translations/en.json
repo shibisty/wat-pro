@@ -352,5 +352,8 @@
   "launch_value_window_maximized": "Maximized",
   "launch_value_window_fullscreen": "Full screen",
   "launch_value_mcp_on": "On",
-  "launch_value_mcp_off": "Off"
+  "launch_value_mcp_off": "Off",
+  "launcher_home_placeholder": "News and release notes will appear here.",
+  "project_opened_at": "opened {when}",
+  "tooltip_project_actions": "Project actions"
 }

@@ -352,5 +352,8 @@
   "launch_value_window_maximized": "Развёрнутое",
   "launch_value_window_fullscreen": "Полный экран",
   "launch_value_mcp_on": "Включён",
-  "launch_value_mcp_off": "Выключен"
+  "launch_value_mcp_off": "Выключен",
+  "launcher_home_placeholder": "Здесь будут новости и описание обновлений.",
+  "project_opened_at": "открыт {when}",
+  "tooltip_project_actions": "Действия с проектом"
 }

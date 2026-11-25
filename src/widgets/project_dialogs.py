@@ -1,16 +1,23 @@
 """
-Project dialogs inside the program: pick/create/import/duplicate/delete a
-project, and edit the current project's name/description.
+Project windows shared by the program (File → Open project…) and the
+launcher (Start): one implementation, two callers.
 
-The launcher will get its own, richer project screen; this one keeps the
-program usable on its own (File → Open project…) and is what tests drive.
+ProjectPickerDialog — list with search; create, import, open; per-project
+context menu (open, name & description, duplicate, export, move to trash).
+`chosen_id` is set when the user opens a project; what "open" means is up
+to the caller (the program relaunches itself, the launcher starts the
+program).
+
+ProjectSettingsDialog — name + description (create / edit).
 """
 
-from PyQt6.QtCore import Qt
+from datetime import datetime, timezone
+
+from PyQt6.QtCore import Qt, QSize
 from PyQt6.QtWidgets import (
     QDialog, QVBoxLayout, QHBoxLayout, QListWidget, QListWidgetItem, QPushButton,
     QLineEdit, QPlainTextEdit, QDialogButtonBox, QLabel, QMessageBox, QFileDialog,
-    QInputDialog, QFormLayout,
+    QInputDialog, QFormLayout, QWidget, QMenu, QAbstractItemView,
 )
 
 from ..data import projects_repo
@@ -48,44 +55,112 @@ class ProjectSettingsDialog(QDialog):
         return self.name_edit.text().strip(), self.description_edit.toPlainText().strip()
 
 
-class ProjectPickerDialog(QDialog):
-    """Lists projects; `chosen_id` is set when the user opens one."""
+def format_opened(stamp, tr) -> str:
+    """'opened 25.11.2026 06:52' in the user's locale, or 'never opened'."""
+    if not stamp:
+        return tr("launcher_never_opened")
+    try:
+        dt = datetime.strptime(stamp, "%Y-%m-%d %H:%M:%S").replace(tzinfo=timezone.utc).astimezone()
+    except ValueError:
+        return stamp
+    return tr("project_opened_at").format(when=dt.strftime("%d.%m.%Y %H:%M"))
 
-    def __init__(self, current_id, tr, parent=None):
+
+class ProjectItemWidget(QWidget):
+    """One row: name (bold) · description · scenarios + last opened."""
+
+    def __init__(self, project: dict, tr, is_current=False, parent=None):
+        super().__init__(parent)
+        self.setObjectName("projectItem")
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(12, 8, 12, 8)
+        layout.setSpacing(2)
+        top = QHBoxLayout()
+        self.name_label = QLabel(project["name"])
+        self.name_label.setObjectName("projectItemName")
+        font = self.name_label.font()
+        font.setBold(True)
+        font.setPointSizeF(font.pointSizeF() + 1)
+        self.name_label.setFont(font)
+        top.addWidget(self.name_label, stretch=1)
+        if is_current:
+            badge = QLabel(tr("project_current_marker"))
+            badge.setObjectName("projectItemBadge")
+            top.addWidget(badge)
+        layout.addLayout(top)
+        if project.get("description"):
+            desc = QLabel(project["description"].splitlines()[0])
+            desc.setObjectName("projectItemDescription")
+            desc.setToolTip(project["description"])
+            layout.addWidget(desc)
+        meta = QLabel(tr("project_scenarios_count").format(count=project.get("scenario_count", 0))
+                      + "   ·   " + format_opened(project.get("last_opened_at"), tr))
+        meta.setObjectName("projectItemMeta")
+        layout.addWidget(meta)
+        for label in self.findChildren(QLabel):
+            label.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+
+
+class ProjectPickerDialog(QDialog):
+    def __init__(self, current_id, tr, parent=None, open_text_key="btn_open_project"):
         super().__init__(parent)
         self._tr = tr
         self.current_id = current_id
         self.chosen_id = None
         self.setWindowTitle(tr("dialog_open_project_title"))
-        self.resize(560, 420)
+        self.resize(640, 520)
 
         layout = QVBoxLayout(self)
+        layout.setSpacing(10)
+        top = QHBoxLayout()
         self.search_edit = QLineEdit()
-        self.search_edit.setPlaceholderText(tr("placeholder_table_search"))
+        self.search_edit.setPlaceholderText(tr("launcher_search_placeholder"))
+        self.search_edit.setClearButtonEnabled(True)
         self.search_edit.textChanged.connect(self.refresh)
-        layout.addWidget(self.search_edit)
+        self.search_edit.returnPressed.connect(self.open_selected)
+        top.addWidget(self.search_edit, stretch=1)
+        self.import_btn = QPushButton(tr("btn_import_project"))
+        self.import_btn.clicked.connect(self.import_project)
+        top.addWidget(self.import_btn)
+        self.new_btn = QPushButton(tr("btn_new_project"))
+        self.new_btn.clicked.connect(self.create_project)
+        top.addWidget(self.new_btn)
+        layout.addLayout(top)
 
         self.list = QListWidget()
+        self.list.setObjectName("projectList")
+        # the app stylesheet pads list items by 10px; here every row is a
+        # widget with its own margins — that padding would squash the rows
+        self.list.setStyleSheet("QListWidget#projectList::item { padding: 0px; margin: 2px 0px; }")
+        self.list.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
+        self.list.setSpacing(2)
         self.list.itemDoubleClicked.connect(lambda _item: self.open_selected())
         self.list.currentItemChanged.connect(lambda *_: self._update_buttons())
+        self.list.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self.list.customContextMenuRequested.connect(self._context_menu)
         layout.addWidget(self.list, stretch=1)
 
-        row = QHBoxLayout()
+        self.empty_label = QLabel(tr("launcher_no_projects"))
+        self.empty_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.empty_label.setObjectName("projectListEmpty")
+        layout.addWidget(self.empty_label)
 
-        def btn(key, slot):
-            b = QPushButton(tr(key))
-            b.clicked.connect(slot)
-            row.addWidget(b)
-            return b
-
-        self.new_btn = btn("btn_new_project", self.create_project)
-        self.import_btn = btn("btn_import_project", self.import_project)
-        self.duplicate_btn = btn("btn_duplicate_project", self.duplicate_selected)
-        self.delete_btn = btn("btn_delete_project", self.delete_selected)
-        row.addStretch()
-        self.open_btn = btn("btn_open_project", self.open_selected)
+        bottom = QHBoxLayout()
+        self.more_btn = QPushButton("⋯")
+        self.more_btn.setProperty("class", "circleBtn")
+        self.more_btn.setToolTip(tr("tooltip_project_actions"))
+        self.more_btn.clicked.connect(lambda: self._context_menu(None))
+        bottom.addWidget(self.more_btn)
+        bottom.addStretch()
+        self.cancel_btn = QPushButton(tr("launcher_cancel"))
+        self.cancel_btn.clicked.connect(self.reject)
+        bottom.addWidget(self.cancel_btn)
+        self.open_btn = QPushButton(tr(open_text_key))
+        self.open_btn.setProperty("class", "primaryBtn")
         self.open_btn.setDefault(True)
-        layout.addLayout(row)
+        self.open_btn.clicked.connect(self.open_selected)
+        bottom.addWidget(self.open_btn)
+        layout.addLayout(bottom)
         self.refresh()
 
     # ---------------- list ----------------
@@ -93,17 +168,25 @@ class ProjectPickerDialog(QDialog):
         query = self.search_edit.text().strip().lower()
         selected = self.selected_id()
         self.list.clear()
-        for p in projects_repo.list_projects():
+        all_projects = projects_repo.list_projects()
+        for p in all_projects:
             if query and query not in p["name"].lower() and query not in (p.get("description") or "").lower():
                 continue
-            text = p["name"] + "   ·   " + self._tr("project_scenarios_count").format(count=p["scenario_count"])
-            if p["id"] == self.current_id:
-                text += "   " + self._tr("project_current_marker")
-            item = QListWidgetItem(text)
+            item = QListWidgetItem()
             item.setData(ID_ROLE, p["id"])
-            item.setToolTip(p.get("description") or p["name"])
+            item.setData(Qt.ItemDataRole.AccessibleTextRole, p["name"])
+            widget = ProjectItemWidget(p, self._tr, is_current=p["id"] == self.current_id)
             self.list.addItem(item)
-        # keep the selection; otherwise highlight the open project, else the first row
+            self.list.setItemWidget(item, widget)
+            # measure AFTER the widget is in the list and polished by the
+            # stylesheet — before that, fonts/paddings aren't final and rows overlap
+            widget.ensurePolished()
+            for child in widget.findChildren(QWidget):
+                child.ensurePolished()
+            widget.layout().activate()
+            item.setSizeHint(QSize(0, widget.sizeHint().height() + 6))
+        self.empty_label.setVisible(not all_projects)
+        self.list.setVisible(bool(all_projects))
         for pid in (selected, self.current_id):
             if pid and self._select(pid):
                 break
@@ -116,12 +199,13 @@ class ProjectPickerDialog(QDialog):
         item = self.list.currentItem() if hasattr(self, "list") else None
         return item.data(ID_ROLE) if item else None
 
+    def item_names(self) -> list:
+        return [self.list.item(i).data(Qt.ItemDataRole.AccessibleTextRole) for i in range(self.list.count())]
+
     def _update_buttons(self):
         pid = self.selected_id()
         self.open_btn.setEnabled(bool(pid))
-        self.duplicate_btn.setEnabled(bool(pid))
-        # the project this window has open can't be deleted from inside it
-        self.delete_btn.setEnabled(bool(pid) and pid != self.current_id)
+        self.more_btn.setEnabled(bool(pid))
 
     def _select(self, pid) -> bool:
         for i in range(self.list.count()):
@@ -129,6 +213,33 @@ class ProjectPickerDialog(QDialog):
                 self.list.setCurrentRow(i)
                 return True
         return False
+
+    def _context_menu(self, pos):
+        if pos is not None:
+            item = self.list.itemAt(pos)
+            if item is None:
+                return
+            self.list.setCurrentItem(item)
+        pid = self.selected_id()
+        if not pid:
+            return
+        t = self._tr
+        menu = QMenu(self)
+        actions = {
+            menu.addAction(t("btn_open_project")): self.open_selected,
+            menu.addAction(t("launcher_rename")): self.edit_selected,
+            menu.addAction(t("btn_duplicate_project")): self.duplicate_selected,
+            menu.addAction(t("launcher_export")): self.export_selected,
+        }
+        menu.addSeparator()
+        delete = menu.addAction(t("launcher_delete"))
+        delete.setEnabled(pid != self.current_id)  # not the project this window has open
+        actions[delete] = self.delete_selected
+        where = self.list.viewport().mapToGlobal(pos) if pos is not None else \
+            self.more_btn.mapToGlobal(self.more_btn.rect().bottomLeft())
+        chosen = menu.exec(where)
+        if chosen in actions:
+            actions[chosen]()
 
     # ---------------- actions ----------------
     def open_selected(self):
@@ -147,6 +258,16 @@ class ProjectPickerDialog(QDialog):
         self.refresh()
         self._select(pid)
 
+    def edit_selected(self):
+        pid = self.selected_id()
+        if not pid:
+            return
+        dlg = ProjectSettingsDialog(projects_repo.get_project(pid), self._tr, self, title_key="launcher_rename")
+        if dlg.exec():
+            name, description = dlg.values()
+            projects_repo.update_project(pid, name=name, description=description)
+            self.refresh()
+
     def import_project(self):
         path, _ = QFileDialog.getOpenFileName(
             self, self._tr("btn_import_project"), "",
@@ -161,6 +282,22 @@ class ProjectPickerDialog(QDialog):
         self.search_edit.clear()
         self.refresh()
         self._select(pid)
+
+    def export_selected(self):
+        pid = self.selected_id()
+        if not pid:
+            return
+        name = projects_repo.get_project(pid)["name"]
+        safe = "".join(ch if ch.isalnum() or ch in " -_." else "_" for ch in name).strip() or "project"
+        path, _ = QFileDialog.getSaveFileName(
+            self, self._tr("launcher_export"), safe + projects_repo.EXPORT_EXT,
+            f"WAT Pro (*{projects_repo.EXPORT_EXT})")
+        if not path:
+            return
+        try:
+            projects_repo.export_project(pid, path)
+        except Exception as e:
+            QMessageBox.critical(self, self._tr("launcher_export"), str(e))
 
     def duplicate_selected(self):
         pid = self.selected_id()
@@ -181,7 +318,7 @@ class ProjectPickerDialog(QDialog):
         if not pid or pid == self.current_id:
             return
         name = projects_repo.get_project(pid)["name"]
-        answer = QMessageBox.question(self, self._tr("btn_delete_project"),
+        answer = QMessageBox.question(self, self._tr("launcher_delete"),
                                       self._tr("confirm_delete_project").format(name=name))
         if answer != QMessageBox.StandardButton.Yes:
             return
