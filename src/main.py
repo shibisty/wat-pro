@@ -1,12 +1,15 @@
 """
 Application entry point.
 
-Normal (GUI) run:
-    python run.py
+Normal (GUI) run — normally started by the launcher with a project:
+    python run.py --project <project-id>
+    (without --project: the last opened project)
 
 Headless run of a single scenario (invoked by Windows Task Scheduler,
 see scheduler/task_scheduler_bridge.py):
-    python -m src.main --run-scenario 3
+    python run.py --project <project-id> --run-scenario <scenario-id>
+    (tasks created before projects have no --project: the project is
+    found by the scenario id)
 """
 
 import argparse
@@ -18,19 +21,19 @@ from PyQt6.QtGui import QIcon
 from .core.config import APP_NAME, APP_FULL_NAME, ICON_PATH
 
 
-def run_gui():
+def run_gui(project_id=None):
     from .ui.shell import AppShell
 
     app = QApplication(sys.argv)
     app.setApplicationName(APP_NAME)
     app.setApplicationDisplayName(APP_FULL_NAME)
     app.setWindowIcon(QIcon(ICON_PATH))
-    win = AppShell()
+    win = AppShell(project_id=project_id)
     win.show()
     sys.exit(app.exec())
 
 
-def run_headless(scenario_id: str):
+def run_headless(scenario_id: str, project_id: str = None):
     """
     Opens the scenario's URL, runs its steps through the same
     ScenarioRunner as the interactive editor, writes collect results to
@@ -51,7 +54,8 @@ def run_headless(scenario_id: str):
 
     from .core.scenario_runner import ScenarioRunner
     from .core.i18n import ACCEPT_LANGUAGE_MAP, NAVIGATOR_LOCALE_MAP
-    from .data import database, scenarios_repo, collected_data_repo, cron_jobs_repo
+    from .core import project_context
+    from .data import database, scenarios_repo, collected_data_repo, cron_jobs_repo, projects_repo, migrations
     from .notifications import email_notifier
     from .web.page import LoggingWebPage, HeaderInterceptor, configure_profile
 
@@ -59,7 +63,13 @@ def run_headless(scenario_id: str):
     app.setApplicationName(APP_NAME)
 
     conn = database.ensure_ready()
-    scenarios_repo.ensure_ready()
+    migrations.migrate_to_projects(conn, "My scenarios")
+    if not project_id or not projects_repo.get_project(project_id):
+        project_id = projects_repo.find_project_for_scenario(scenario_id)
+    if not project_id:
+        print(f"Сценарий id={scenario_id} не найден ни в одном проекте", file=sys.stderr)
+        sys.exit(1)
+    project_context.set_current(project_id)
     scenario = scenarios_repo.get_scenario(scenario_id)
     if not scenario:
         print(f"Сценарий id={scenario_id} не найден", file=sys.stderr)
@@ -146,15 +156,20 @@ def run_headless(scenario_id: str):
 def main():
     parser = argparse.ArgumentParser(description=APP_FULL_NAME)
     parser.add_argument(
+        "--project", type=str, metavar="ID",
+        help="Проект, с которым работает этот процесс (по умолчанию — последний открытый)",
+    )
+    parser.add_argument(
         "--run-scenario", type=str, metavar="ID",
         help="Headless-прогон сценария по id (для запуска из Планировщика заданий)",
     )
-    args = parser.parse_args()
+    # tolerant: Qt (-platform …) and future launcher options must not crash startup
+    args, _unknown = parser.parse_known_args()
 
     if args.run_scenario is not None:
-        run_headless(args.run_scenario)
+        run_headless(args.run_scenario, args.project)
     else:
-        run_gui()
+        run_gui(args.project)
 
 
 if __name__ == "__main__":

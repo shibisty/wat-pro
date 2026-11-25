@@ -473,9 +473,12 @@ class ScenarioEditorPage(
         # freely again; the panel's current (already correct) width isn't
         # affected by lowering a minimum.
         def _release_min_width():
-            left.setMinimumWidth(280)
-            for box in self._tool_boxes:
-                box.setMinimumWidth(280)
+            # the window may already be gone (closed right after opening,
+            # e.g. switching projects) — the timer still fires
+            from PyQt6 import sip
+            for w in (left, *self._tool_boxes):
+                if not sip.isdeleted(w):
+                    w.setMinimumWidth(280)
         QTimer.singleShot(600, _release_min_width)
 
     def _build_tool_docks(self):

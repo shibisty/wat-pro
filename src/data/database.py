@@ -4,7 +4,9 @@ be handed off between users as a file: collected data, a mirror of Task
 Scheduler jobs, notification settings (except the password — that's in
 keyring). The scenarios themselves are, again, JSON files in scenarios/
 (see scenarios_repo.py), so scenario_id here is just a plain text UUID
-with no foreign key to a table (that table no longer exists).
+with no foreign key to a table (that table no longer exists). project_id
+says which project the row belongs to (scenario ids are only unique
+within a project: a duplicated project keeps them).
 """
 
 import os
@@ -55,8 +57,29 @@ def get_connection() -> sqlite3.Connection:
     return conn
 
 
+# columns added after the first release — added in place on older DBs
+# (CREATE TABLE IF NOT EXISTS never changes an existing table)
+ADDED_COLUMNS = [
+    ("collected_data", "project_id", "TEXT"),
+    ("cron_jobs", "project_id", "TEXT"),
+]
+
+INDEXES = """
+CREATE INDEX IF NOT EXISTS idx_collected_project ON collected_data(project_id, scenario_id);
+CREATE INDEX IF NOT EXISTS idx_cron_project ON cron_jobs(project_id);
+"""
+
+
+def _columns(conn, table) -> set:
+    return {row[1] for row in conn.execute(f"PRAGMA table_info({table})")}
+
+
 def init_schema(conn: sqlite3.Connection):
     conn.executescript(SCHEMA)
+    for table, column, sql_type in ADDED_COLUMNS:
+        if column not in _columns(conn, table):
+            conn.execute(f"ALTER TABLE {table} ADD COLUMN {column} {sql_type}")
+    conn.executescript(INDEXES)
     conn.commit()
 
 

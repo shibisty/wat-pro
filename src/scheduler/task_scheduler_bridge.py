@@ -8,10 +8,8 @@ Only works on Windows; on other OSes create_task()/run_task_now() raise
 a RuntimeError with a clear message.
 """
 
-import os
 import platform
 import subprocess
-import sys
 
 TASK_PREFIX = "QtTestTool_"
 
@@ -20,25 +18,16 @@ def is_supported() -> bool:
     return platform.system() == "Windows"
 
 
-def _pythonw_executable() -> str:
-    """
-    Prefer pythonw.exe (no console window) — a common trick: pythonw.exe
-    almost always sits right next to python.exe in the same environment.
-    """
-    exe = sys.executable
-    if exe.lower().endswith("python.exe"):
-        candidate = exe[: -len("python.exe")] + "pythonw.exe"
-        if os.path.exists(candidate):
-            return candidate
-    return exe
+def build_run_command(project_id: str, scenario_id: str) -> str:
+    """Command line Task Scheduler runs: the program (packaged .exe, or
+    pythonw + run.py by absolute path in a dev checkout — see core/launch.py)
+    with --project and --run-scenario."""
+    from ..core.launch import program_command_line
+    return program_command_line("--project", project_id, "--run-scenario", scenario_id, windowless=True)
 
 
-def _build_run_command(scenario_id: str) -> str:
-    pythonw = _pythonw_executable()
-    return f'"{pythonw}" -m src.main --run-scenario {scenario_id}'
-
-
-def create_task(task_name: str, scenario_id: str, schedule_type: str, schedule_value: str) -> bool:
+def create_task(task_name: str, scenario_id: str, schedule_type: str, schedule_value: str,
+                project_id: str = None) -> bool:
     """
     schedule_type: 'once' | 'daily' | 'weekly' | 'minutely'
     schedule_value:
@@ -48,7 +37,10 @@ def create_task(task_name: str, scenario_id: str, schedule_type: str, schedule_v
     if not is_supported():
         raise RuntimeError("Планировщик задач (Task Scheduler) доступен только на Windows")
 
-    command = _build_run_command(scenario_id)
+    if project_id is None:
+        from ..core import project_context
+        project_id = project_context.require_current_id()
+    command = build_run_command(project_id, scenario_id)
     args = ["schtasks", "/create", "/tn", task_name, "/tr", command, "/f"]
 
     if schedule_type == "daily":

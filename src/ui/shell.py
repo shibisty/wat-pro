@@ -9,7 +9,7 @@ from PyQt6.QtCore import Qt, QSettings
 from PyQt6.QtGui import QIcon, QActionGroup
 from PyQt6.QtWidgets import (
     QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout,
-    QPushButton, QStackedWidget, QFrame,
+    QPushButton, QStackedWidget, QFrame, QMessageBox,
 )
 from PyQt6.QtWebEngineCore import QWebEngineProfile
 
@@ -21,7 +21,8 @@ from ..core.i18n import (
 from ..core.system_theme import detect_system_theme, apply_native_titlebar_theme
 from ..core.theming import build_stylesheet
 from ..web.page import HeaderInterceptor, build_live_update_script, configure_profile
-from ..data import database, scenarios_repo
+from ..core import project_context
+from ..data import database, scenarios_repo, projects_repo, migrations
 
 from .pages.scenario_editor_page import ScenarioEditorPage
 from .pages.scheduler_page import SchedulerPage
@@ -38,7 +39,7 @@ PAGES = [
 
 
 class AppShell(QMainWindow):
-    def __init__(self):
+    def __init__(self, project_id=None):
         super().__init__()
         self.setWindowTitle(APP_FULL_NAME)
         self.setWindowIcon(QIcon(ICON_PATH))
@@ -73,6 +74,14 @@ class AppShell(QMainWindow):
 
         # ---- shared DB connection (not scenarios — those are JSON files again) ----
         self.db_conn = database.ensure_ready()
+
+        # ---- project: this process works with exactly one (see core/project_context.py) ----
+        self.migration = migrations.migrate_to_projects(self.db_conn, self.t("default_project_name"))
+        self.project_id = migrations.choose_project(
+            project_id, self.settings.value("projects/last", ""), self.t("default_project_name"))
+        project_context.set_current(self.project_id)
+        projects_repo.touch_opened(self.project_id)
+        self.settings.setValue("projects/last", self.project_id)
         scenarios_repo.ensure_ready()
 
         self.pages = {}
@@ -80,6 +89,8 @@ class AppShell(QMainWindow):
         self.apply_theme()
         self.retranslate_ui()
         self._restore_geometry()
+        self._update_window_title()
+        self._report_migration()
 
     def _restore_geometry(self):
         geometry = self.settings.value("window/geometry")
@@ -149,6 +160,11 @@ class AppShell(QMainWindow):
         top_layout.addWidget(separator)
 
         editor = self.pages["scenario_editor"]
+        self.project_label = QPushButton()
+        self.project_label.setObjectName("appbarProjectBtn")
+        self.project_label.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.project_label.clicked.connect(self.open_project_dialog)
+        top_layout.addWidget(self.project_label)
         top_layout.addWidget(editor.scenario_combo)
         top_layout.addWidget(editor.edit_scen_btn)
         top_layout.addWidget(editor.delete_scen_btn)
@@ -180,6 +196,13 @@ class AppShell(QMainWindow):
         menubar = self.menuBar()
 
         self.file_menu = menubar.addMenu("")
+        self.open_project_action = self.file_menu.addAction("")
+        self.open_project_action.triggered.connect(self.open_project_dialog)
+        self.project_settings_action = self.file_menu.addAction("")
+        self.project_settings_action.triggered.connect(self.edit_project_settings)
+        self.export_project_action = self.file_menu.addAction("")
+        self.export_project_action.triggered.connect(self.export_current_project)
+        self.file_menu.addSeparator()
         self.create_scenario_action = self.file_menu.addAction("")
         self.create_scenario_action.triggered.connect(lambda: self.pages["scenario_editor"].new_scenario())
         self.file_menu.addSeparator()
@@ -306,8 +329,79 @@ class AppShell(QMainWindow):
         self.theme_btn.setToolTip(t("tooltip_theme_toggle"))
         self.file_menu.setTitle(t("menu_file"))
         self.create_scenario_action.setText(t("menu_create_scenario"))
+        self.open_project_action.setText(t("menu_open_project"))
+        self.project_settings_action.setText(t("menu_project_settings"))
+        self.export_project_action.setText(t("menu_export_project"))
+        self.project_label.setToolTip(t("tooltip_current_project"))
+        self._update_window_title()
         self.exit_action.setText(t("menu_exit"))
         self.view_menu.setTitle(t("menu_view"))
         self.browser_fullscreen_action.setText(t("menu_browser_fullscreen") + "\tF11")
         self.languages_menu.setTitle(t("menu_languages"))
         
+    # ---------------- Project ----------------
+    def project(self) -> dict:
+        return projects_repo.get_project(self.project_id) or {"id": self.project_id, "name": "?"}
+
+    def _update_window_title(self):
+        if not hasattr(self, "project_label"):
+            return
+        name = self.project().get("name", "")
+        self.project_label.setText("📁  " + name)
+        self.setWindowTitle(self.t("window_title").format(project=name, app=APP_FULL_NAME))
+
+    def _report_migration(self):
+        m = self.migration
+        if not m.changed:
+            return
+        editor = self.pages["scenario_editor"]
+        name = self.project().get("name", "") if m.project_id == self.project_id else m.project_id
+        editor.log(self.t("log_project_migrated").format(count=m.moved_scenarios, project=name), "ok")
+        for task_name, error in migrations.reregister_windows_tasks(m.jobs_to_reregister, m.project_id):
+            if error:
+                editor.log(self.t("log_task_reregister_failed").format(task=task_name, error=error), "error")
+            else:
+                editor.log(self.t("log_task_reregistered").format(task=task_name), "ok")
+
+    def open_project_dialog(self):
+        from ..widgets.project_dialogs import ProjectPickerDialog
+        dlg = ProjectPickerDialog(self.project_id, self.t, self)
+        if dlg.exec() and dlg.chosen_id and dlg.chosen_id != self.project_id:
+            self.switch_project(dlg.chosen_id)
+        else:
+            self._update_window_title()  # the current one may have been renamed
+
+    def switch_project(self, project_id: str):
+        """A process works with one project: open the other one as a new
+        process (same arguments, new --project) and close this window."""
+        from PyQt6.QtCore import QProcess
+        from ..core.launch import program_argv
+        argv = program_argv("--project", project_id)
+        if QProcess.startDetached(argv[0], argv[1:]):
+            self.close()
+        else:
+            QMessageBox.critical(self, "", self.t("error_open_project_failed"))
+
+    def edit_project_settings(self):
+        from ..widgets.project_dialogs import ProjectSettingsDialog
+        dlg = ProjectSettingsDialog(self.project(), self.t, self)
+        if dlg.exec():
+            name, description = dlg.values()
+            projects_repo.update_project(self.project_id, name=name, description=description)
+            self._update_window_title()
+
+    def export_current_project(self):
+        from PyQt6.QtWidgets import QFileDialog
+        name = self.project().get("name", "project")
+        safe = "".join(ch if ch.isalnum() or ch in " -_." else "_" for ch in name).strip() or "project"
+        path, _ = QFileDialog.getSaveFileName(
+            self, self.t("menu_export_project"), safe + projects_repo.EXPORT_EXT,
+            f"WAT Pro (*{projects_repo.EXPORT_EXT})")
+        if not path:
+            return
+        try:
+            projects_repo.export_project(self.project_id, path)
+        except Exception as e:
+            QMessageBox.critical(self, "", str(e))
+            return
+        self.pages["scenario_editor"].log(self.t("log_project_exported").format(path=path), "ok")

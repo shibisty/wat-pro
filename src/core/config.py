@@ -61,10 +61,12 @@ ICON_PATH = os.path.join(BUNDLE_DIR, "resources", "icon.png")
 CHEVRON_DOWN_ICON_PATH = os.path.join(BUNDLE_DIR, "resources", "chevron_down.png")
 
 SETTINGS_PATH = os.path.join(APP_DIR, "settings.ini")
-SCENARIOS_DIR = os.path.join(APP_DIR, "scenarios")
+# Before projects existed, all scenarios lived here. Now it's only read once
+# by data/migrations.py, which moves them into a "My scenarios" project.
+LEGACY_SCENARIOS_DIR = os.path.join(APP_DIR, "scenarios")
+SCENARIOS_DIR = LEGACY_SCENARIOS_DIR  # old name
 DB_PATH = os.path.join(APP_DIR, "app_data.sqlite3")
 
-os.makedirs(SCENARIOS_DIR, exist_ok=True)
 
 
 def _migrate_legacy_user_data():
@@ -104,6 +106,7 @@ def _migrate_legacy_user_data():
 
     legacy_scenarios = os.path.join(legacy_dir, "scenarios")
     if os.path.isdir(legacy_scenarios):
+        os.makedirs(SCENARIOS_DIR, exist_ok=True)
         for filename in os.listdir(legacy_scenarios):
             src_path = os.path.join(legacy_scenarios, filename)
             dst_path = os.path.join(SCENARIOS_DIR, filename)

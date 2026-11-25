@@ -1,5 +1,6 @@
 """
-Scenarios are stored again as separate JSON files in scenarios/ — that
+Scenarios are separate JSON files in the CURRENT PROJECT's scenarios/
+folder (core/project_context.py) — that
 makes them easier to hand off to other users (just copy the file). Each
 scenario has a stable `id` (UUID), generated once on creation — that's
 what collected_data and cron_jobs in SQLite reference it by (there it's
@@ -15,11 +16,15 @@ import os
 import uuid
 from datetime import datetime, timezone
 
-from ..core.config import SCENARIOS_DIR
+from ..core import project_context
+
+
+def _dir() -> str:
+    return project_context.scenarios_dir()
 
 
 def _path(scenario_id: str) -> str:
-    return os.path.join(SCENARIOS_DIR, f"{scenario_id}.json")
+    return os.path.join(_dir(), f"{scenario_id}.json")
 
 
 def _now() -> str:
@@ -28,13 +33,14 @@ def _now() -> str:
 
 def list_scenarios() -> list:
     items = []
-    if not os.path.isdir(SCENARIOS_DIR):
+    folder = _dir()
+    if not os.path.isdir(folder):
         return items
-    for filename in os.listdir(SCENARIOS_DIR):
+    for filename in os.listdir(folder):
         if not filename.endswith(".json"):
             continue
         try:
-            with open(os.path.join(SCENARIOS_DIR, filename), "r", encoding="utf-8") as f:
+            with open(os.path.join(folder, filename), "r", encoding="utf-8") as f:
                 data = json.load(f)
             items.append({
                 "id": data.get("id", filename[:-5]),
@@ -71,6 +77,7 @@ def get_scenario_by_name(name: str):
 
 
 def _write(data: dict):
+    os.makedirs(_dir(), exist_ok=True)
     data["updated_at"] = _now()
     with open(_path(data["id"]), "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False, indent=2)
@@ -122,4 +129,4 @@ def delete_scenario(scenario_id: str):
 
 
 def ensure_ready():
-    os.makedirs(SCENARIOS_DIR, exist_ok=True)
+    os.makedirs(_dir(), exist_ok=True)

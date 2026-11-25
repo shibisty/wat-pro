@@ -8,8 +8,7 @@ from src.data import (
 
 
 @pytest.fixture
-def conn(tmp_path, monkeypatch):
-    monkeypatch.setattr(scenarios_repo, "SCENARIOS_DIR", str(tmp_path))
+def conn(project):
     c = sqlite3.connect(":memory:")
     c.row_factory = sqlite3.Row
     database.init_schema(c)
@@ -61,3 +60,36 @@ def test_notification_settings_defaults_then_save(conn):
     saved = notification_settings_repo.get_settings(conn)
     assert saved["smtp_host"] == "smtp2.test" and saved["notify_on_success"] is True
     assert conn.execute("SELECT COUNT(*) FROM notification_settings").fetchone()[0] == 1
+
+
+def test_rows_and_jobs_are_per_project(conn, project, monkeypatch):
+    from src.core import project_context
+    from src.data import projects_repo
+    collected_data_repo.insert_row(conn, "s1", "first project")
+    cron_jobs_repo.create_job(conn, "s1", "task-a", "daily", "01:00")
+    other = projects_repo.create_project("Other")
+    monkeypatch.setattr(project_context, "_current_id", other)
+    assert collected_data_repo.list_rows(conn) == []
+    assert cron_jobs_repo.list_jobs(conn) == []
+    # same scenario id in another project (a duplicated project keeps ids)
+    collected_data_repo.insert_row(conn, "s1", "other project")
+    collected_data_repo.delete_all_for_scenario(conn, "s1")
+    assert collected_data_repo.list_rows(conn) == []
+    assert [r["content_text"] for r in collected_data_repo.list_rows(conn, project_id=project)] == ["first project"]
+
+
+def test_old_database_gets_project_columns():
+    c = sqlite3.connect(":memory:")
+    c.executescript("""
+        CREATE TABLE collected_data (row_id INTEGER PRIMARY KEY AUTOINCREMENT, scenario_id TEXT,
+            content_text TEXT, created_at TEXT NOT NULL DEFAULT (datetime('now')));
+        CREATE TABLE cron_jobs (id INTEGER PRIMARY KEY AUTOINCREMENT, scenario_id TEXT NOT NULL,
+            task_name TEXT NOT NULL UNIQUE, schedule_type TEXT NOT NULL, schedule_value TEXT NOT NULL,
+            enabled INTEGER NOT NULL DEFAULT 1, last_run_at TEXT, last_status TEXT,
+            created_at TEXT NOT NULL DEFAULT (datetime('now')));
+        INSERT INTO collected_data (scenario_id, content_text) VALUES ('s', 'old row');
+    """)
+    database.init_schema(c)
+    cols = {r[1] for r in c.execute("PRAGMA table_info(collected_data)")}
+    assert "project_id" in cols
+    assert c.execute("SELECT content_text, project_id FROM collected_data").fetchone() == ("old row", None)

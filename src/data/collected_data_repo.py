@@ -7,32 +7,40 @@ scenarios_repo, not a SQL JOIN.
 """
 
 from . import scenarios_repo
+from ..core import project_context
+
+
+def _pid(project_id):
+    return project_id if project_id is not None else project_context.require_current_id()
 
 
 def _scenario_name_map() -> dict:
     return {s["id"]: s["name"] for s in scenarios_repo.list_scenarios()}
 
 
-def insert_row(conn, scenario_id, content_text: str) -> int:
+def insert_row(conn, scenario_id, content_text: str, project_id=None) -> int:
     cur = conn.execute(
-        "INSERT INTO collected_data (scenario_id, content_text) VALUES (?, ?)",
-        (scenario_id, content_text),
+        "INSERT INTO collected_data (project_id, scenario_id, content_text) VALUES (?, ?, ?)",
+        (_pid(project_id), scenario_id, content_text),
     )
     conn.commit()
     return cur.lastrowid
 
 
-def list_rows(conn, scenario_id=None) -> list:
+def list_rows(conn, scenario_id=None, project_id=None) -> list:
+    """Rows of the current project (or project_id), newest first."""
+    pid = _pid(project_id)
     if scenario_id:
         rows = conn.execute(
             "SELECT row_id, scenario_id, content_text, created_at "
-            "FROM collected_data WHERE scenario_id = ? ORDER BY row_id DESC",
-            (scenario_id,),
+            "FROM collected_data WHERE project_id = ? AND scenario_id = ? ORDER BY row_id DESC",
+            (pid, scenario_id),
         ).fetchall()
     else:
         rows = conn.execute(
             "SELECT row_id, scenario_id, content_text, created_at "
-            "FROM collected_data ORDER BY row_id DESC"
+            "FROM collected_data WHERE project_id = ? ORDER BY row_id DESC",
+            (pid,),
         ).fetchall()
 
     names = _scenario_name_map()
@@ -54,6 +62,7 @@ def delete_row(conn, row_id: int):
     conn.commit()
 
 
-def delete_all_for_scenario(conn, scenario_id: str):
-    conn.execute("DELETE FROM collected_data WHERE scenario_id = ?", (scenario_id,))
+def delete_all_for_scenario(conn, scenario_id: str, project_id=None):
+    conn.execute("DELETE FROM collected_data WHERE project_id = ? AND scenario_id = ?",
+                 (_pid(project_id), scenario_id))
     conn.commit()

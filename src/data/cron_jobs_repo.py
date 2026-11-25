@@ -7,20 +7,28 @@ from scenarios_repo, not via a SQL JOIN.
 """
 
 from . import scenarios_repo
+from ..core import project_context
+
+
+def _pid(project_id):
+    return project_id if project_id is not None else project_context.require_current_id()
 
 
 def _scenario_name_map() -> dict:
     return {s["id"]: s["name"] for s in scenarios_repo.list_scenarios()}
 
 
-def list_jobs(conn) -> list:
+def list_jobs(conn, project_id=None) -> list:
+    """Jobs of the current project (or project_id), newest first."""
     rows = conn.execute(
         """
-        SELECT id, scenario_id, task_name, schedule_type, schedule_value,
+        SELECT id, project_id, scenario_id, task_name, schedule_type, schedule_value,
                enabled, last_run_at, last_status
         FROM cron_jobs
+        WHERE project_id = ?
         ORDER BY id DESC
-        """
+        """,
+        (_pid(project_id),),
     ).fetchall()
     names = _scenario_name_map()
     result = []
@@ -41,13 +49,14 @@ def get_job_by_task_name(conn, task_name: str):
     return dict(row) if row else None
 
 
-def create_job(conn, scenario_id, task_name, schedule_type, schedule_value, enabled=True) -> int:
+def create_job(conn, scenario_id, task_name, schedule_type, schedule_value, enabled=True,
+               project_id=None) -> int:
     cur = conn.execute(
         """
-        INSERT INTO cron_jobs (scenario_id, task_name, schedule_type, schedule_value, enabled)
-        VALUES (?, ?, ?, ?, ?)
+        INSERT INTO cron_jobs (project_id, scenario_id, task_name, schedule_type, schedule_value, enabled)
+        VALUES (?, ?, ?, ?, ?, ?)
         """,
-        (scenario_id, task_name, schedule_type, schedule_value, 1 if enabled else 0),
+        (_pid(project_id), scenario_id, task_name, schedule_type, schedule_value, 1 if enabled else 0),
     )
     conn.commit()
     return cur.lastrowid
