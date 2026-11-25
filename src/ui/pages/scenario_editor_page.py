@@ -21,7 +21,8 @@ from ...web.zoomable_canvas import ZoomableWebCanvas
 from ...widgets.cards import make_card
 from ...widgets.html_viewer import HtmlHighlighter, HtmlCodeViewer
 from ...widgets.dom_tree_view import DomTreeView
-from ...widgets.local_storage_view import LocalStorageView
+from ...widgets.storage_view import StorageView
+from ...widgets.dock_tools import ToolDockManager
 from ...widgets.cache_files_view import CacheFilesView
 from ...widgets.history_line_edit import HistoryLineEdit
 
@@ -30,6 +31,7 @@ from ..mixins.browser_mixin import BrowserMixin
 from ..mixins.console_mixin import ConsoleMixin
 from ..mixins.scenario_mixin import ScenarioMixin
 from ..mixins.capture_mixin import CaptureMixin, MULTIMEDIA_AVAILABLE
+from ..mixins.fullscreen_mixin import FullscreenMixin
 
 
 class ScenarioEditorPage(
@@ -38,6 +40,7 @@ class ScenarioEditorPage(
     DeviceZoomMixin,
     BrowserMixin,
     CaptureMixin,
+    FullscreenMixin,
     QWidget,
 ):
     def __init__(self, app):
@@ -114,45 +117,24 @@ class ScenarioEditorPage(
         self.inner_window.setWindowFlags(Qt.WindowType.Widget)
         outer.addWidget(self.inner_window, stretch=1)
 
-        # ============ LEFT COLUMN: page HTML source (live, read-only) ============
-        html_panel = QWidget()
-        html_panel_layout = QVBoxLayout(html_panel)
-        html_panel_layout.setContentsMargins(18, 8, 8, 18)
-        html_panel_layout.setSpacing(10)
-
-        html_card, html_card_layout = make_card("")
-        html_card_layout.setContentsMargins(18, 6, 18, 18)
-        html_header = QHBoxLayout()
-        html_header.addStretch()
-        self.html_refresh_btn = QPushButton()
-        self.html_refresh_btn.clicked.connect(self.refresh_html_panels)
-        html_header.addWidget(self.html_refresh_btn)
-        html_card_layout.addLayout(html_header)
-
-        self.html_tabs = QTabWidget()
-
+        # ============ TOOL PANELS: Code / Tree / Storage / Cache ============
+        # Each becomes its own dock (see _build_tool_docks), tabified together
+        # on the right — any of them can be dragged out into a separate
+        # sidebar or a floating window. No "Auxiliary Tools" title bar and no
+        # separate Refresh row anymore: Refresh sits to the right of the tabs.
         self.html_viewer = HtmlCodeViewer()
-        self.html_tabs.addTab(self.html_viewer, "")  # tab text set by retranslate()
-
         self.dom_tree_view = DomTreeView()
-        self.html_tabs.addTab(self.dom_tree_view, "")
-
-        self.local_storage_view = LocalStorageView()
-        self.html_tabs.addTab(self.local_storage_view, "")
-
+        self.storage_view = StorageView(self.t)
+        self.storage_view.changesRequested.connect(self._on_storage_changes)
+        self.storage_view.refreshRequested.connect(self._poll_local_storage)
+        self.storage_view.makeStepRequested.connect(self._on_storage_make_step)
         self.cache_files_view = CacheFilesView()
         self.cache_files_view.customContextMenuRequested.connect(self._on_cache_context_menu)
-        self.html_tabs.addTab(self.cache_files_view, "")
 
         self.html_viewer.hoveredSelectorChanged.connect(self._on_hover_selector_changed)
         self.dom_tree_view.hoveredSelectorChanged.connect(self._on_hover_selector_changed)
 
-        html_card_layout.addWidget(self.html_tabs, stretch=1)
-        html_panel_layout.addWidget(html_card, stretch=1)
-
         self.html_highlighter = HtmlHighlighter(self.html_viewer.document(), THEMES[self.theme])
-
-        html_panel.setMinimumWidth(self._initial_right_width)
 
         # ============ MIDDLE COLUMN: tools + scenario steps ============
         left = QWidget()
@@ -384,6 +366,7 @@ class ScenarioEditorPage(
         # scen_bar, rather than being nested inside just the browser
         # column. See the outer.insertWidget(0, nav_bar) call below.
         outer.insertWidget(0, nav_bar)
+        self.nav_bar = nav_bar
 
         self.web_view = QWebEngineView()
         page = LoggingWebPage(
@@ -391,6 +374,7 @@ class ScenarioEditorPage(
         )
         self.web_view.setPage(page)
         page.loadFinished.connect(self._on_page_load_finished)
+        self._wire_fullscreen(page)
         page.urlChanged.connect(self._on_page_url_changed)
         page.bridge.dataInserted.connect(self._on_bridge_insert)
 
@@ -410,17 +394,7 @@ class ScenarioEditorPage(
 
         self.inner_window.setCentralWidget(right)
 
-        self.html_dock = QDockWidget()
-        self.html_dock.setObjectName("htmlDock")
-        self.html_dock.setWindowTitle("")  # set by retranslate()
-        self.html_dock.setFeatures(
-            QDockWidget.DockWidgetFeature.DockWidgetClosable
-            | QDockWidget.DockWidgetFeature.DockWidgetMovable
-            | QDockWidget.DockWidgetFeature.DockWidgetFloatable
-        )
-        self.html_dock.setWidget(html_panel)
-        self.html_dock.setMinimumWidth(280)
-        self.inner_window.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea, self.html_dock)
+        self._build_tool_docks()
 
         # ============ CONSOLE: at the bottom, also a dock ============
         console_card, console_layout = make_card("")
@@ -469,8 +443,10 @@ class ScenarioEditorPage(
 
         # if a user undocks a panel AFTER the theme was applied — re-apply
         # the stylesheet right at the moment it floats, just in case
-        for dock in (self.left_dock, self.html_dock, self.console_dock):
+        for dock in self._all_docks():
             dock.topLevelChanged.connect(lambda floating, d=dock: self._on_dock_float_changed(d))
+
+        self._install_fullscreen()
 
         self.web_view.setFixedSize(self.width_spin.value(), self.height_spin.value())
         self.device_canvas.update_content_size()
@@ -486,7 +462,7 @@ class ScenarioEditorPage(
         # event loop processes the initial show/layout event instead.
         QTimer.singleShot(0, self._restore_dock_state)
 
-        # The saved width was baked into left/html_panel's initial
+        # The saved width was baked into left/tool boxes' initial
         # minimumWidth above so Qt honors it on the very first layout
         # pass. Left as-is forever, it would permanently prevent shrinking
         # the panel below whatever was last saved. Once that first pass
@@ -498,8 +474,66 @@ class ScenarioEditorPage(
         # affected by lowering a minimum.
         def _release_min_width():
             left.setMinimumWidth(280)
-            html_panel.setMinimumWidth(280)
+            for box in self._tool_boxes:
+                box.setMinimumWidth(280)
         QTimer.singleShot(600, _release_min_width)
+
+    def _build_tool_docks(self):
+        features = (
+            QDockWidget.DockWidgetFeature.DockWidgetClosable
+            | QDockWidget.DockWidgetFeature.DockWidgetMovable
+            | QDockWidget.DockWidgetFeature.DockWidgetFloatable
+        )
+        specs = [
+            ("code", "codeDock", self.html_viewer),
+            ("tree", "treeDock", self.dom_tree_view),
+            ("storage", "storageDock", self.storage_view),
+            ("cache", "cacheDock", self.cache_files_view),
+        ]
+        self.tool_docks = {}
+        self._tool_boxes = []
+        first = None
+        for key, object_name, widget in specs:
+            box = QWidget()
+            box_layout = QVBoxLayout(box)
+            box_layout.setContentsMargins(8, 4, 8, 8)
+            box_layout.addWidget(widget)
+            # saved width baked into the initial minimum, see _build_ui comment
+            box.setMinimumWidth(self._initial_right_width)
+            self._tool_boxes.append(box)
+
+            dock = QDockWidget()
+            dock.setObjectName(object_name)
+            dock.setFeatures(features)
+            dock.setWidget(box)
+            dock.setMinimumWidth(280)
+            self.inner_window.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea, dock)
+            if first is None:
+                first = dock
+            else:
+                self.inner_window.tabifyDockWidget(first, dock)
+            self.tool_docks[key] = dock
+
+            refresh = QShortcut(QKeySequence.StandardKey.Refresh, box)
+            refresh.setContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
+            refresh.activated.connect(self.refresh_html_panels)
+        first.raise_()
+
+        self.inner_window.setTabPosition(Qt.DockWidgetArea.AllDockWidgetAreas, QTabWidget.TabPosition.North)
+        self.inner_window.setDockOptions(
+            QMainWindow.DockOption.AnimatedDocks
+            | QMainWindow.DockOption.AllowNestedDocks
+            | QMainWindow.DockOption.AllowTabbedDocks
+        )
+        self.tool_dock_manager = ToolDockManager(self.inner_window, self.tool_docks.values(), self.t)
+        self.tool_dock_manager.refreshRequested.connect(self.refresh_html_panels)
+
+        # switching to a tool tab refreshes just that tool
+        self.tool_docks["storage"].visibilityChanged.connect(lambda v: v and self._poll_local_storage())
+        self.tool_docks["cache"].visibilityChanged.connect(lambda v: v and self._poll_cache_files())
+
+    def _all_docks(self):
+        return [self.left_dock, self.console_dock, *self.tool_docks.values()]
 
     def _restore_dock_state(self):
         # Corners must be set BEFORE restoreState, not after — setting
@@ -517,9 +551,11 @@ class ScenarioEditorPage(
         # just drag the layout back to the old, wrong arrangement. Skip
         # it exactly once (falling back to the correct default layout),
         # then bump the marker so every save/restore after that is normal.
+        # v3: the single "Auxiliary Tools" dock became four tool docks — an
+        # older saved state would restore a layout without them
         layout_version = self.app.settings.value("window/dock_layout_version", 0, type=int)
-        if layout_version < 2:
-            self.app.settings.setValue("window/dock_layout_version", 2)
+        if layout_version < 3:
+            self.app.settings.setValue("window/dock_layout_version", 3)
             return
 
         state = self.app.settings.value("window/dock_state")
@@ -530,7 +566,7 @@ class ScenarioEditorPage(
         # Trying to push a width onto the docks AFTER this point (via
         # resizeDocks() or a temporary minimumWidth bump) turned out to
         # be unreliable — the saved width is instead baked into
-        # left/html_panel's initial minimumWidth back in _build_ui(),
+        # left/tool boxes' initial minimumWidth back in _build_ui(),
         # before the window's first layout pass ever happens.
 
     def save_splitter_state(self):
@@ -540,7 +576,7 @@ class ScenarioEditorPage(
         # side docks, since restoreState() alone doesn't reliably bring
         # these back.
         self.app.settings.setValue("window/left_dock_width", self.left_dock.width())
-        self.app.settings.setValue("window/right_dock_width", self.html_dock.width())
+        self.app.settings.setValue("window/right_dock_width", self.tool_docks["code"].width())
 
     # ---------------- Theme/language (called from AppShell) ----------------
     def _on_dock_float_changed(self, dock):
@@ -567,7 +603,7 @@ class ScenarioEditorPage(
         # Qt limitation, not a bug specific to our code), so we apply the
         # stylesheet explicitly to each dock, not just to the shell.
         stylesheet = build_stylesheet(self.theme)
-        for dock in (self.left_dock, self.html_dock, self.console_dock):
+        for dock in self._all_docks():
             dock.setStyleSheet(stylesheet)
             for w in dock.findChildren(QWidget):
                 w.style().unpolish(w)
@@ -623,14 +659,13 @@ class ScenarioEditorPage(
             self.zoom_combo.setEditText(t("zoom_auto"))
         self.zoom_combo.blockSignals(False)
 
-        self.html_dock.setWindowTitle(t("section_auxiliary_tools"))
-        self.html_refresh_btn.setText("🔄  " + t("btn_refresh"))
-        self.html_tabs.setTabText(0, t("tab_code"))
-        self.html_tabs.setTabText(1, t("tab_tree"))
-        self.html_tabs.setTabText(2, t("tab_localstorage"))
-        self.html_tabs.setTabText(3, t("tab_cache"))
-        self.local_storage_view.setHorizontalHeaderLabels([t(k) for k in self.local_storage_view.header_keys])
+        self.tool_docks["code"].setWindowTitle(t("tab_code"))
+        self.tool_docks["tree"].setWindowTitle(t("tab_tree"))
+        self.tool_docks["storage"].setWindowTitle(t("tab_storage"))
+        self.tool_docks["cache"].setWindowTitle(t("tab_cache"))
+        self.tool_dock_manager.retranslate()
+        self.tool_dock_manager.schedule_update()
+        self.storage_view.retranslate()
         self.cache_files_view.setHorizontalHeaderLabels([t(k) for k in self.cache_files_view.header_keys])
-        self.local_storage_view.search_edit.setPlaceholderText(t("placeholder_table_search"))
         self.cache_files_view.search_edit.setPlaceholderText(t("placeholder_table_search"))
         

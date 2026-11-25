@@ -17,6 +17,8 @@ class DeviceZoomMixin:
         self.log(f"Применён пресет «{name}»: {width}×{height} px")
 
     def on_device_size_changed(self):
+        if getattr(self, "_fs_state", None) is not None:
+            return  # applied when F11 mode ends
         self.web_view.setFixedSize(self.width_spin.value(), self.height_spin.value())
         self.device_canvas.update_content_size()
         self._recompute_auto_zoom()
@@ -27,6 +29,10 @@ class DeviceZoomMixin:
         # (ScenarioDialog) updates what's saved.
 
     def _on_canvas_resized(self):
+        if getattr(self, "_fs_state", None) is not None:
+            # F11 mode: the browser follows the canvas, not the scenario size
+            self._fit_browser_to_screen()
+            return
         self._recompute_auto_zoom()
 
     def _recompute_auto_zoom(self):

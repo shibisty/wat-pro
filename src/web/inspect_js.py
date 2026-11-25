@@ -1,7 +1,8 @@
 """
 JS for the "localStorage" and "Cache" tabs in the HTML panel.
 
-LOCAL_STORAGE_JS — a simple enumeration of localStorage.
+build_storage_read_js / build_storage_write_js — read and edit
+localStorage or sessionStorage of the current page (Storage panel).
 
 RESOURCE_OBSERVER_INSTALL_JS — installed EARLY (DocumentCreation, before
 the page's own scripts, see configure_profile() in web/page.py) and
@@ -25,25 +26,62 @@ observer didn't manage to install before the very first check).
 
 import json
 
-LOCAL_STORAGE_JS = r"""
-(function() {
+STORAGE_KINDS = ("localStorage", "sessionStorage")
+
+
+def _storage_kind(kind: str) -> str:
+    # never interpolate an arbitrary string into JS — only the two known names
+    return kind if kind in STORAGE_KINDS else "localStorage"
+
+
+def build_storage_read_js(kind: str = "localStorage") -> str:
+    """Enumerates window.localStorage / window.sessionStorage of the
+    current page. Returns JSON {origin, items:[{key, value, size}]} or
+    {origin, error}."""
+    return """
+(function(kind) {
+    var origin = '';
+    try { origin = location.origin; } catch (e) {}
     try {
+        var st = window[kind];
         var items = [];
-        for (var i = 0; i < localStorage.length; i++) {
-            var key = localStorage.key(i);
-            var value = localStorage.getItem(key);
-            items.push({
-                key: key,
-                value: value,
-                size: new Blob([key + value]).size,
-            });
+        for (var i = 0; i < st.length; i++) {
+            var key = st.key(i);
+            var value = st.getItem(key);
+            items.push({ key: key, value: value, size: new Blob([key + value]).size });
         }
-        return JSON.stringify(items);
+        return JSON.stringify({ origin: origin, items: items });
     } catch (e) {
-        return JSON.stringify({ error: String(e && e.message ? e.message : e) });
+        return JSON.stringify({ origin: origin, error: String(e && e.message ? e.message : e) });
     }
-})();
-"""
+})(%s);
+""" % json.dumps(_storage_kind(kind))
+
+
+def build_storage_write_js(kind: str, ops: list) -> str:
+    """Applies a list of storage operations in the page, in order:
+    {"op": "set", "key", "value"} | {"op": "remove", "key"} | {"op": "clear"}.
+    Keys/values go through json.dumps — safe for any quotes/newlines.
+    Returns JSON {ok: true} or {ok: false, error}."""
+    return """
+(function(kind, ops) {
+    try {
+        var st = window[kind];
+        ops.forEach(function (o) {
+            if (o.op === 'set') st.setItem(o.key, o.value);
+            else if (o.op === 'remove') st.removeItem(o.key);
+            else if (o.op === 'clear') st.clear();
+        });
+        return JSON.stringify({ ok: true });
+    } catch (e) {
+        return JSON.stringify({ ok: false, error: String(e && e.message ? e.message : e) });
+    }
+})(%s, %s);
+""" % (json.dumps(_storage_kind(kind)), json.dumps(ops, ensure_ascii=False))
+
+
+# kept for anything that still imports the old name
+LOCAL_STORAGE_JS = build_storage_read_js("localStorage")
 
 RESOURCE_OBSERVER_INSTALL_JS = r"""
 (function() {

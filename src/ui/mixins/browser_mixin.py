@@ -22,7 +22,7 @@ from ...web.randomizer_js import RANDOMIZE_FORM_JS
 from ...web.dom_tree_js import DOM_TREE_JS, build_highlight_script
 from ...web.recorder_js import RECORDER_INSTALL_JS, RECORDER_POLL_JS, action_to_step_js
 from ...web.inspect_js import (
-    LOCAL_STORAGE_JS, RESOURCE_ENTRIES_JS,
+    build_storage_read_js, build_storage_write_js, RESOURCE_ENTRIES_JS,
     build_fetch_resource_start_script, FETCH_RESOURCE_CHECK_JS,
 )
 
@@ -132,20 +132,61 @@ class BrowserMixin:
             return
         self.web_view.page().runJavaScript(build_highlight_script(selector or None))
 
+    # ---------------- Storage panel (localStorage / sessionStorage) ----------------
+
+    def _storage_kind(self) -> str:
+        view = getattr(self, "storage_view", None)
+        return view.kind() if view is not None else "localStorage"
+
     def _poll_local_storage(self):
-        if not hasattr(self, "local_storage_view") or not self._web_view_alive():
+        """Re-reads the storage kind currently selected in the Storage panel
+        (name kept: it's what refresh_html_panels and older code call)."""
+        if not hasattr(self, "storage_view") or not self._web_view_alive():
             return
 
-        def on_result(items_json):
+        def on_result(result_json):
             if not self._web_view_alive():
                 return
             try:
-                items = json.loads(items_json) if items_json else []
+                result = json.loads(result_json) if result_json else {}
             except (TypeError, ValueError):
-                items = []
-            self.local_storage_view.load_items(items)
+                result = {}
+            self.storage_view.load_result(result)
 
-        self.web_view.page().runJavaScript(LOCAL_STORAGE_JS, on_result)
+        self.web_view.page().runJavaScript(build_storage_read_js(self._storage_kind()), on_result)
+
+    def _on_storage_changes(self, kind, ops):
+        """Applies edits from the Storage panel to the live page, then re-reads it."""
+        if not ops or not self._web_view_alive():
+            return
+
+        def done(result_json):
+            if not self._web_view_alive():
+                return
+            try:
+                result = json.loads(result_json) if result_json else {}
+            except (TypeError, ValueError):
+                result = {}
+            if result.get("ok"):
+                self.log(self.t("log_storage_updated").format(kind=kind, count=len(ops)), "ok")
+            else:
+                self.log(self.t("log_storage_failed").format(kind=kind, error=result.get("error", "?")), "error")
+            self._poll_local_storage()
+
+        self.web_view.page().runJavaScript(build_storage_write_js(kind, ops), done)
+
+    def _on_storage_make_step(self, kind, key, value):
+        """Context menu → "Create setItem step": appends a step that puts
+        this exact key/value back into storage (handy for auth tokens in a
+        clean session)."""
+        if kind not in ("localStorage", "sessionStorage"):
+            return
+        js = f"{kind}.setItem({json.dumps(key, ensure_ascii=False)}, {json.dumps(value, ensure_ascii=False)});"
+        self._push_undo()
+        self.steps.append({"js": js, "expected": "", "collect": False, "notify": False})
+        self._refresh_steps_list()
+        self._autosave()
+        self.log(self.t("log_step_recorded").format(code=js[:80]), "ok")
 
     def _poll_cache_files(self):
         if not hasattr(self, "cache_files_view") or not self._web_view_alive():
@@ -163,9 +204,10 @@ class BrowserMixin:
         self.web_view.page().runJavaScript(RESOURCE_ENTRIES_JS, on_result)
 
     def refresh_html_panels(self):
-        """Single point that refreshes all 4 tabs of the HTML panel
-        (Code/Tree/localStorage/Cache) — called both by the "Refresh"
-        button and once right after navigating to a new page."""
+        """Single point that refreshes all 4 tool panels
+        (Code/Tree/Storage/Cache) — called by the Refresh button next to
+        their tabs, F5 inside a panel, and once right after navigating to
+        a new page."""
         self._poll_html_source()
         self._poll_local_storage()
         self._poll_cache_files()

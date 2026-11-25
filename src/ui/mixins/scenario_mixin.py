@@ -459,6 +459,8 @@ class ScenarioMixin:
         new_page.loadFinished.connect(self._on_page_load_finished)
         new_page.urlChanged.connect(self._on_page_url_changed)
         new_page.bridge.dataInserted.connect(self._on_bridge_insert)
+        if hasattr(self, "_wire_fullscreen"):
+            self._wire_fullscreen(new_page)
         self.web_view.setPage(new_page)
 
         # keep references to these objects — otherwise Python/Qt might

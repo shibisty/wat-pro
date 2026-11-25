@@ -123,6 +123,7 @@ class AppShell(QMainWindow):
             self.page_buttons[key] = btn
 
         outer.addWidget(top_bar)
+        self.top_bar = top_bar
 
         # ---- pages ----
         self.stack = QStackedWidget()
@@ -193,8 +194,16 @@ class AppShell(QMainWindow):
         # (which the page's own retranslate() already updates), so no
         # extra retranslation work is needed for these three specifically
         self.view_menu.addAction(editor.left_dock.toggleViewAction())
-        self.view_menu.addAction(editor.html_dock.toggleViewAction())
         self.view_menu.addAction(editor.console_dock.toggleViewAction())
+        self.view_menu.addSeparator()
+        # each tool panel (Code/Tree/Storage/Cache) is its own dock now
+        for key in ("code", "tree", "storage", "cache"):
+            self.view_menu.addAction(editor.tool_docks[key].toggleViewAction())
+        self.view_menu.addSeparator()
+        # no shortcut on the action itself: F11 is bound to the browser area
+        # (see FullscreenMixin) so it doesn't fire from text fields elsewhere
+        self.browser_fullscreen_action = self.view_menu.addAction("")
+        self.browser_fullscreen_action.triggered.connect(editor.toggle_browser_fullscreen)
 
         self.languages_menu = menubar.addMenu("")
         self._language_actions = {}
@@ -299,5 +308,6 @@ class AppShell(QMainWindow):
         self.create_scenario_action.setText(t("menu_create_scenario"))
         self.exit_action.setText(t("menu_exit"))
         self.view_menu.setTitle(t("menu_view"))
+        self.browser_fullscreen_action.setText(t("menu_browser_fullscreen") + "\tF11")
         self.languages_menu.setTitle(t("menu_languages"))
         
