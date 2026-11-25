@@ -78,8 +78,16 @@ console). The program accepts the same options on its own command line
 (`python run.py --help`). One window per project: opening an already open
 project brings its window to the front.
 
-Build: `pyinstaller launcher.spec` → `dist/launcher/`; installed layout is
-`<root>/launcher/launcher.exe` + `<root>/app/` (see `launcher/target.py`).
+Build (Windows), with its own venv `launcher\venv`:
+
+```bat
+launcher\install.bat   :: once / to update: creates launcher\venv, installs launcher\requirements.txt
+launcher\build.bat     :: -> dist\launcher\launcher.exe
+```
+
+`build.bat` bakes `release_keys\release_public.key` (if present) into the exe
+as the update key. Installed layout is `<root>/launcher/launcher.exe` +
+`<root>/app/` (see `launcher/target.py`).
 
 ## Updates and releases
 
