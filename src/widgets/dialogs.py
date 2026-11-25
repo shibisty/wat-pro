@@ -193,11 +193,16 @@ class StepDialog(QDialog):
 # Dialog for creating/editing a scenario: name + start page + size
 # ---------------------------------------------------------------------------
 class ScenarioDialog(QDialog):
-    def __init__(self, name="", url="", width=1366, height=768, tr=None, parent=None):
+    """Name, start URL, start size — and, when `extensions` (the project's,
+    data/extensions_repo.list_extensions) is given, which of them are on
+    for this scenario and where their data is kept."""
+
+    def __init__(self, name="", url="", width=1366, height=768, tr=None, parent=None,
+                 extensions=None, extension_map=None, extension_data="scenario"):
         super().__init__(parent)
         tr = tr or (lambda k: k)
         self.setWindowTitle(tr("dialog_scenario_title"))
-        self.resize(440, 260)
+        self.resize(460, 260 if extensions is None else 460)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(16, 16, 16, 16)
         layout.setSpacing(8)
@@ -229,6 +234,11 @@ class ScenarioDialog(QDialog):
         size_row.addStretch()
         layout.addLayout(size_row)
 
+        self.extension_checks = {}
+        self.extension_data_combo = None
+        if extensions is not None:
+            self._build_extensions(layout, tr, extensions, extension_map or {}, extension_data)
+
         layout.addStretch()
 
         btn_row = QHBoxLayout()
@@ -245,11 +255,40 @@ class ScenarioDialog(QDialog):
         btn_row.addWidget(ok_btn)
         layout.addLayout(btn_row)
 
+    def _build_extensions(self, layout, tr, extensions, extension_map, extension_data):
+        from PyQt6.QtWidgets import QComboBox, QGroupBox
+        box = QGroupBox(tr("label_scenario_extensions"))
+        box_layout = QVBoxLayout(box)
+        if not extensions:
+            empty = QLabel(tr("scenario_no_extensions"))
+            empty.setWordWrap(True)
+            box_layout.addWidget(empty)
+        for ext in extensions:
+            check = QCheckBox(f"{ext['name']}  {ext.get('version', '')}".strip())
+            check.setToolTip(ext["id"])
+            check.setChecked(bool(extension_map.get(ext["id"], ext.get("default_enabled", True))))
+            box_layout.addWidget(check)
+            self.extension_checks[ext["id"]] = check
+        row = QHBoxLayout()
+        row.addWidget(QLabel(tr("label_extension_data")))
+        self.extension_data_combo = QComboBox()
+        for mode in ("scenario", "project", "fresh"):
+            self.extension_data_combo.addItem(tr(f"ext_data_{mode}"), mode)
+        idx = self.extension_data_combo.findData(extension_data or "scenario")
+        self.extension_data_combo.setCurrentIndex(max(idx, 0))
+        row.addWidget(self.extension_data_combo, stretch=1)
+        box_layout.addLayout(row)
+        layout.addWidget(box)
+
     def get_data(self) -> dict:
-        return {
+        data = {
             "name": self.name_edit.text().strip(),
             "url": self.url_edit.text().strip(),
             "width": self.width_spin.value(),
             "height": self.height_spin.value(),
         }
+        if self.extension_data_combo is not None:
+            data["extensions"] = {i: c.isChecked() for i, c in self.extension_checks.items()}
+            data["extension_data"] = self.extension_data_combo.currentData()
+        return data
         

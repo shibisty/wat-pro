@@ -122,6 +122,19 @@ def upsert_scenario_by_name(name: str, steps: list, url: str = "", width: int = 
     return create_scenario(name, steps, url, width, height, zoom_auto, zoom_percent)
 
 
+def set_extension_settings(scenario_id: str, extensions: dict = None, extension_data: str = None):
+    """Which project extensions are on for this scenario ({ext-id: bool}) and
+    where their data lives ("scenario" | "project" | "fresh")."""
+    data = get_scenario(scenario_id)
+    if data is None:
+        raise KeyError(scenario_id)
+    if extensions is not None:
+        data["extensions"] = {k: bool(v) for k, v in extensions.items()}
+    if extension_data is not None:
+        data["extension_data"] = extension_data
+    _write(data)
+
+
 def delete_scenario(scenario_id: str):
     path = _path(scenario_id)
     if os.path.exists(path):

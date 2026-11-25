@@ -32,6 +32,7 @@ from ..mixins.console_mixin import ConsoleMixin
 from ..mixins.scenario_mixin import ScenarioMixin
 from ..mixins.capture_mixin import CaptureMixin, MULTIMEDIA_AVAILABLE
 from ..mixins.fullscreen_mixin import FullscreenMixin
+from ..mixins.extensions_mixin import ExtensionsMixin
 
 
 class ScenarioEditorPage(
@@ -41,6 +42,7 @@ class ScenarioEditorPage(
     BrowserMixin,
     CaptureMixin,
     FullscreenMixin,
+    ExtensionsMixin,
     QWidget,
 ):
     def __init__(self, app):
@@ -283,6 +285,8 @@ class ScenarioEditorPage(
 
         self.record_audio_checkbox = QCheckBox()
         nav_layout.addWidget(self.record_audio_checkbox)
+
+        self._build_extensions_button(nav_layout)
 
         if not MULTIMEDIA_AVAILABLE:
             # QtMultimedia isn't importable in this build (see
@@ -653,6 +657,7 @@ class ScenarioEditorPage(
         else:
             self.record_video_btn.setToolTip(t("tooltip_multimedia_unavailable"))
         self.record_audio_checkbox.setToolTip(t("tooltip_record_audio"))
+        self._refresh_extension_buttons()
 
         self.device_preset_combo.setItemText(0, t("device_preset_placeholder"))
         self.device_zoom_label.setText(t("device_label_zoom"))

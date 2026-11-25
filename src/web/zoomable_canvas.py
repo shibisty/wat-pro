@@ -31,6 +31,13 @@ class ZoomableWebCanvas(QGraphicsView):
         self.setFrameShape(QGraphicsView.Shape.NoFrame)
 
     def set_zoom(self, factor: float):
+        # Re-applying the same zoom must be a no-op: resetTransform()+scale()
+        # makes the view re-check its scrollbars, which can deliver another
+        # resizeEvent -> _on_resize -> the owner recomputes the same zoom ->
+        # here again, forever (seen with a page in an extension profile).
+        if abs(factor - self._zoom) < 1e-9 and self.transform().m11() == factor:
+            self._update_scene_rect()
+            return
         self._zoom = factor
         self.resetTransform()
         self.scale(factor, factor)
@@ -44,7 +51,9 @@ class ZoomableWebCanvas(QGraphicsView):
         self._update_scene_rect()
 
     def _update_scene_rect(self):
-        self.setSceneRect(self.proxy.boundingRect())
+        rect = self.proxy.boundingRect()
+        if rect != self.sceneRect():
+            self.setSceneRect(rect)
 
     def resizeEvent(self, event):
         super().resizeEvent(event)

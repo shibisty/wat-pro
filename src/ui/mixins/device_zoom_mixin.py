@@ -3,6 +3,8 @@ Manages the page's px size and auto-fit zoom (equivalent to the device
 toolbar in Chrome DevTools).
 """
 
+import math
+
 from ...core.config import DEVICE_PRESETS
 
 
@@ -41,16 +43,21 @@ class DeviceZoomMixin:
         size doesn't fit the toolbar's visible area."""
         if not getattr(self, "zoom_auto", False):
             return
-        viewport = self.device_canvas.viewport()
-        avail_w = viewport.width()
-        avail_h = viewport.height()
+        # The size WITHOUT scrollbars, and the percent rounded DOWN: fitting
+        # the current viewport (which shrinks while scrollbars show) and
+        # rounding up made the content 1-4 px too big, the scrollbars
+        # appear, the viewport shrink, the zoom drop, the scrollbars go...
+        # an endless resize loop that froze the window.
+        size = self.device_canvas.maximumViewportSize()
+        avail_w = size.width()
+        avail_h = size.height()
         dev_w = self.width_spin.value()
         dev_h = self.height_spin.value()
         if dev_w <= 0 or dev_h <= 0 or avail_w <= 0 or avail_h <= 0:
             return
         # scale down if it doesn't fit; but don't auto-scale above 100%
         factor = min(avail_w / dev_w, avail_h / dev_h, 1.0)
-        percent = max(10, round(factor * 100))
+        percent = max(10, math.floor(factor * 100 + 1e-9))
         self._apply_zoom(percent, update_combo_text=True)
 
     def _apply_zoom(self, percent, update_combo_text=False):

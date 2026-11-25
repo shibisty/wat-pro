@@ -24,6 +24,8 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 _DATA_DIR = tempfile.mkdtemp(prefix="watpro-tests-")
 
 os.environ["WATPRO_DATA_DIR"] = _DATA_DIR
+# Qt's own profile folder (run profiles with extensions live there) — Linux/macOS
+os.environ["XDG_DATA_HOME"] = os.path.join(_DATA_DIR, "xdg")
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 os.environ.setdefault("QTWEBENGINE_CHROMIUM_FLAGS", "--no-sandbox --disable-gpu")
 os.environ.setdefault("QTWEBENGINE_DISABLE_SANDBOX", "1")

@@ -52,10 +52,26 @@ class ScenarioMixin:
             self.scenario_combo.addItem(row["name"], row["id"])
         self.scenario_combo.blockSignals(False)
 
+    def _project_extensions(self):
+        from ...core import project_context
+        from ...data import extensions_repo
+        pid = project_context.current_id()
+        if not pid:
+            return None
+        try:
+            return extensions_repo.list_extensions(pid)
+        except KeyError:
+            return None
+
+    def _save_extension_settings(self, data):
+        if self.current_scenario_id and "extensions" in data:
+            scenarios_repo.set_extension_settings(
+                self.current_scenario_id, data["extensions"], data["extension_data"])
+
     def new_scenario(self):
         dlg = ScenarioDialog(
             width=self.width_spin.value(), height=self.height_spin.value(),
-            tr=self.t, parent=self,
+            tr=self.t, parent=self, extensions=self._project_extensions(),
         )
         if dlg.exec() != QDialog.DialogCode.Accepted:
             return
@@ -68,6 +84,7 @@ class ScenarioMixin:
             data["name"], [], url=data["url"], width=data["width"], height=data["height"],
             zoom_auto=True, zoom_percent=100,
         )
+        self._save_extension_settings(data)
         self.current_scenario_name = data["name"]
         self.steps = []
         self._refresh_steps_list()
@@ -140,12 +157,16 @@ class ScenarioMixin:
         if not self.current_scenario_name:
             self.log(self.t("log_select_scenario_first"), "error")
             return
+        existing = scenarios_repo.get_scenario(self.current_scenario_id) if self.current_scenario_id else None
         dlg = ScenarioDialog(
             name=self.current_scenario_name,
             url=self.address_edit.text(),
             width=self.width_spin.value(),
             height=self.height_spin.value(),
             tr=self.t, parent=self,
+            extensions=self._project_extensions(),
+            extension_map=(existing or {}).get("extensions") or {},
+            extension_data=(existing or {}).get("extension_data") or "scenario",
         )
         if dlg.exec() != QDialog.DialogCode.Accepted:
             return
@@ -165,6 +186,7 @@ class ScenarioMixin:
             width=data["width"], height=data["height"],
             zoom_auto=zoom_auto, zoom_percent=zoom_percent,
         )
+        self._save_extension_settings(data)
         self._refresh_scenario_list()
         idx = self.scenario_combo.findData(self.current_scenario_id)
         if idx >= 0:
@@ -245,6 +267,7 @@ class ScenarioMixin:
             width=width, height=height,
             zoom_auto=zoom_auto, zoom_percent=zoom_percent,
         )
+        self._save_extension_settings(data)
         self._refresh_scenario_list()
         idx = self.scenario_combo.findData(self.current_scenario_id)
         if idx >= 0:
