@@ -9,7 +9,7 @@ from PyQt6.QtGui import QColor, QShortcut, QKeySequence
 from PyQt6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QPushButton, QLineEdit, QTextEdit,
     QListWidget, QLabel, QFrame, QComboBox, QAbstractItemView,
-    QSpinBox, QTabWidget, QMainWindow, QDockWidget,
+    QSpinBox, QTabWidget, QMainWindow, QDockWidget, QCheckBox,
 )
 from PyQt6.QtWebEngineWidgets import QWebEngineView
 from PyQt6.QtWebEngineCore import QWebEngineProfile
@@ -29,6 +29,7 @@ from ..mixins.device_zoom_mixin import DeviceZoomMixin
 from ..mixins.browser_mixin import BrowserMixin
 from ..mixins.console_mixin import ConsoleMixin
 from ..mixins.scenario_mixin import ScenarioMixin
+from ..mixins.capture_mixin import CaptureMixin, MULTIMEDIA_AVAILABLE
 
 
 class ScenarioEditorPage(
@@ -36,6 +37,7 @@ class ScenarioEditorPage(
     ConsoleMixin,
     DeviceZoomMixin,
     BrowserMixin,
+    CaptureMixin,
     QWidget,
 ):
     def __init__(self, app):
@@ -283,6 +285,29 @@ class ScenarioEditorPage(
         self.record_btn.setProperty("recording", "false")
         self.record_btn.clicked.connect(self.toggle_recording)
         nav_layout.addWidget(self.record_btn)
+
+        self.screenshot_btn = QPushButton("📷")
+        self.screenshot_btn.setProperty("class", "circleBtn")
+        self.screenshot_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.screenshot_btn.clicked.connect(self.take_screenshot)
+        nav_layout.addWidget(self.screenshot_btn)
+
+        self.record_video_btn = QPushButton("🎥")
+        self.record_video_btn.setProperty("class", "circleBtn")
+        self.record_video_btn.setProperty("recording", "false")
+        self.record_video_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.record_video_btn.clicked.connect(self.toggle_video_recording)
+        nav_layout.addWidget(self.record_video_btn)
+
+        self.record_audio_checkbox = QCheckBox()
+        nav_layout.addWidget(self.record_audio_checkbox)
+
+        if not MULTIMEDIA_AVAILABLE:
+            # QtMultimedia isn't importable in this build (see
+            # capture_mixin.py for why) — disable rather than leave a
+            # button that looks clickable but always fails
+            self.record_video_btn.setEnabled(False)
+            self.record_audio_checkbox.setEnabled(False)
 
         # address bar — the browser session's current URL (not necessarily
         # the same as the scenario's start URL — that one is set separately
@@ -583,6 +608,12 @@ class ScenarioEditorPage(
         self.address_edit.setPlaceholderText(t("address_placeholder"))
         self.go_btn.setText(t("btn_go"))
         self.record_btn.setToolTip(t("tooltip_record"))
+        self.screenshot_btn.setToolTip(t("tooltip_screenshot"))
+        if MULTIMEDIA_AVAILABLE:
+            self.record_video_btn.setToolTip(t("tooltip_record_video"))
+        else:
+            self.record_video_btn.setToolTip(t("tooltip_multimedia_unavailable"))
+        self.record_audio_checkbox.setToolTip(t("tooltip_record_audio"))
 
         self.device_preset_combo.setItemText(0, t("device_preset_placeholder"))
         self.device_zoom_label.setText(t("device_label_zoom"))

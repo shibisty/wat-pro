@@ -189,5 +189,18 @@
   "menu_view": "Вид",
   "menu_languages": "Языки",
   "tooltip_clear_console_input": "Очистить поле ввода",
-  "menu_create_scenario": "Создать сценарий"
+  "menu_create_scenario": "Создать сценарий",
+  "log_screenshot_no_pictures_dir": "Не удалось найти папку «Изображения» в системе",
+  "log_screenshot_failed": "Не удалось сохранить скриншот: {error}",
+  "log_screenshot_saved": "Скриншот сохранён: {path}",
+  "log_multimedia_unavailable": "Запись видео недоступна: в этой сборке Qt нет модуля Multimedia, а OpenCV (opencv-python) не установлен",
+  "log_recording_window_not_found": "Не удалось найти собственное окно приложения для записи",
+  "log_recording_no_videos_dir": "Не удалось найти папку «Видео» в системе",
+  "log_recording_start_failed": "Не удалось начать запись: {error}",
+  "log_video_recording_started": "Запись видео началась: {path}",
+  "log_video_recording_saved": "Видео сохранено: {path}",
+  "log_video_recording_stopped": "Запись видео остановлена",
+  "tooltip_record_video": "Записать окно браузера на видео",
+  "tooltip_multimedia_unavailable": "Запись видео недоступна — в этой сборке Qt нет поддержки Multimedia",
+  "tooltip_record_audio": "Также записывать звук с микрофона"
 }

@@ -27,8 +27,28 @@ SUPPORTED_LANGUAGES = {
     "pt": "Português",
     "hi": "हिन्दी",
     "de": "Deutsch",
+    "bn": "বাংলা",
+    "vi": "Tiếng Việt",
+    "tr": "Türkçe",
+    "it": "Italiano",
+    "th": "ไทย",
+    "id": "Bahasa Indonesia",
+    "pl": "Polski",
+    "nl": "Nederlands",
+    "sr": "Српски",
+    "hr": "Hrvatski",
+    "pa": "ਪੰਜਾਬੀ",
+    "ur": "اردو",
+    "fa": "فارسی",
+    "ps": "پښتو",
+    "jv": "Basa Jawa",
+    "te": "తెలుగు",
+    "mr": "मराठी",
+    "ta": "தமிழ்",
+    "ha": "Hausa",
+    "gu": "ગુજરાતી",
 }
-RTL_LANGUAGES = {"ar"}
+RTL_LANGUAGES = {"ar", "ur", "fa", "ps"}
 
 # The Accept-Language header that actually goes out in HTTP requests to the site
 ACCEPT_LANGUAGE_MAP = {
@@ -44,6 +64,26 @@ ACCEPT_LANGUAGE_MAP = {
     "pt": "pt-PT,pt;q=0.9,en;q=0.8",
     "hi": "hi-IN,hi;q=0.9,en;q=0.8",
     "de": "de-DE,de;q=0.9,en;q=0.8",
+    "bn": "bn-BD,bn;q=0.9,en;q=0.8",
+    "vi": "vi-VN,vi;q=0.9,en;q=0.8",
+    "tr": "tr-TR,tr;q=0.9,en;q=0.8",
+    "it": "it-IT,it;q=0.9,en;q=0.8",
+    "th": "th-TH,th;q=0.9,en;q=0.8",
+    "id": "id-ID,id;q=0.9,en;q=0.8",
+    "pl": "pl-PL,pl;q=0.9,en;q=0.8",
+    "nl": "nl-NL,nl;q=0.9,en;q=0.8",
+    "sr": "sr-RS,sr;q=0.9,en;q=0.8",
+    "hr": "hr-HR,hr;q=0.9,en;q=0.8",
+    "pa": "pa-IN,pa;q=0.9,en;q=0.8",
+    "ur": "ur-PK,ur;q=0.9,en;q=0.8",
+    "fa": "fa-IR,fa;q=0.9,en;q=0.8",
+    "ps": "ps-AF,ps;q=0.9,en;q=0.8",
+    "jv": "jv-ID,jv;q=0.9,en;q=0.8",
+    "te": "te-IN,te;q=0.9,en;q=0.8",
+    "mr": "mr-IN,mr;q=0.9,en;q=0.8",
+    "ta": "ta-IN,ta;q=0.9,en;q=0.8",
+    "ha": "ha-NG,ha;q=0.9,en;q=0.8",
+    "gu": "gu-IN,gu;q=0.9,en;q=0.8",
 }
 
 # The BCP47 tag the page will see via navigator.language/languages
@@ -51,6 +91,10 @@ NAVIGATOR_LOCALE_MAP = {
     "en": "en-US", "ru": "ru-RU", "uk": "uk-UA", "zh": "zh-CN", "ko": "ko-KR",
     "ja": "ja-JP", "es": "es-ES", "fr": "fr-FR", "ar": "ar-SA", "pt": "pt-PT", "hi": "hi-IN",
     "de": "de-DE",
+    "bn": "bn-BD", "vi": "vi-VN", "tr": "tr-TR", "it": "it-IT", "th": "th-TH",
+    "id": "id-ID", "pl": "pl-PL", "nl": "nl-NL", "sr": "sr-RS", "hr": "hr-HR",
+    "pa": "pa-IN", "ur": "ur-PK", "fa": "fa-IR", "ps": "ps-AF", "jv": "jv-ID",
+    "te": "te-IN", "mr": "mr-IN", "ta": "ta-IN", "ha": "ha-NG", "gu": "gu-IN",
 }
 
 

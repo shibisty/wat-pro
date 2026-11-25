@@ -6,3 +6,8 @@ __pycache__
 webengine_test_print.pdf
 settings.ini
 *.sqlite3
+
+*.bak_net1234
+NewLauncher/venv
+.cache
+release_local

@@ -189,5 +189,18 @@
   "menu_view": "View",
   "menu_languages": "Languages",
   "tooltip_clear_console_input": "Clear input",
-  "menu_create_scenario": "Create scenario"
+  "menu_create_scenario": "Create scenario",
+  "log_screenshot_no_pictures_dir": "Could not find a Pictures folder on this system",
+  "log_screenshot_failed": "Failed to save screenshot: {error}",
+  "log_screenshot_saved": "Screenshot saved: {path}",
+  "log_multimedia_unavailable": "Video recording is unavailable: this Qt build has no Multimedia support and OpenCV (opencv-python) isn't installed either",
+  "log_recording_window_not_found": "Could not find this application's own window to record",
+  "log_recording_no_videos_dir": "Could not find a Videos folder on this system",
+  "log_recording_start_failed": "Failed to start recording: {error}",
+  "log_video_recording_started": "Video recording started: {path}",
+  "log_video_recording_saved": "Video saved: {path}",
+  "log_video_recording_stopped": "Video recording stopped",
+  "tooltip_record_video": "Record the browser window as a video",
+  "tooltip_multimedia_unavailable": "Video recording unavailable — this Qt build has no Multimedia support",
+  "tooltip_record_audio": "Also record microphone audio"
 }
