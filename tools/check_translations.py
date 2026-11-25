@@ -16,7 +16,8 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TR_DIR = os.path.join(ROOT, "src", "translations")
-PLACEHOLDER = re.compile(r"\{[^{}]*\}")
+# str.format fields only: {name}, {count:d}, {0} — not literal JSON like {"a": 1}
+PLACEHOLDER = re.compile(r"\{(?:[A-Za-z_][A-Za-z0-9_]*|\d+)(?:![rsa])?(?::[^{}]*)?\}")
 # keys whose English value is legitimately reused as-is (brand names, tech terms)
 SAME_OK = {"tab_localstorage"}
 

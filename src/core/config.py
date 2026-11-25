@@ -50,7 +50,10 @@ else:
     # application code/assets, wherever it's named (qt_test_tool/, src/, ...)
     BUNDLE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
-APP_DIR = _user_data_dir()
+# WATPRO_DATA_DIR overrides the user data folder entirely (tests, a
+# portable copy). With it set, nothing is migrated from legacy locations.
+DATA_DIR_OVERRIDE = os.environ.get("WATPRO_DATA_DIR") or None
+APP_DIR = DATA_DIR_OVERRIDE or _user_data_dir()
 os.makedirs(APP_DIR, exist_ok=True)
 
 TRANSLATIONS_DIR = os.path.join(BUNDLE_DIR, "translations")
@@ -73,6 +76,8 @@ def _migrate_legacy_user_data():
     Safe to call every startup — once a file has moved, its legacy path
     no longer exists, so there's nothing left to re-migrate.
     """
+    if DATA_DIR_OVERRIDE:
+        return
     if _is_frozen():
         legacy_dir = os.path.dirname(sys.executable)
     else:

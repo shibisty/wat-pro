@@ -58,6 +58,26 @@ Now the HTML view refreshes automatically only once when navigating to a new
 page. After that, refreshing is done manually using the **🔄 Refresh**
 button in the HTML panel header.
 
+## Tests
+
+```bash
+pip install -r requirements-dev.txt
+pytest                    # everything (UI tests run offscreen, no window appears)
+pytest -m "not ui"        # fast tests only, no Qt WebEngine
+pytest --cov              # with coverage (also measures the headless subprocess)
+python tools/check_translations.py   # translation completeness report
+```
+
+- `tests/unit` — pure Python: storage JS builders, scenario files, SQLite
+  repos, i18n, translation consistency.
+- `tests/ui` — the real `AppShell` in offscreen Qt against a local HTTP
+  server (`tests/fixtures/site`): tool docks, Storage panel, F11, language and
+  theme switching, and an end-to-end headless run (`--run-scenario`).
+- Tests use a throwaway data folder via `WATPRO_DATA_DIR`; your scenarios,
+  settings and DB are never touched.
+- CI: `.github/workflows/tests.yml` runs everything on `windows-latest` and
+  publishes the coverage table in the job summary.
+
 ## Package Structure (Current)
 
 ```

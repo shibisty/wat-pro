@@ -223,7 +223,7 @@
   "btn_format_json": "Форматировать JSON",
   "storage_not_json": "Это не JSON: {error}",
   "storage_key_empty": "Ключ не может быть пустым",
-  "storage_import_not_object": "В файле должен быть JSON-объект {\"ключ\": \"значение\", ...}",
+  "storage_import_not_object": "В файле должен быть JSON-объект с парами \"ключ\": \"значение\"",
   "storage_error": "Хранилище недоступно: {error}",
   "storage_no_origin": "Страница не загружена — хранилище недоступно",
   "ctx_storage_copy_value": "Скопировать значение",

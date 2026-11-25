@@ -223,7 +223,7 @@
   "btn_format_json": "Format JSON",
   "storage_not_json": "Not valid JSON: {error}",
   "storage_key_empty": "The key can't be empty",
-  "storage_import_not_object": "The file must contain a JSON object {\"key\": \"value\", ...}",
+  "storage_import_not_object": "The file must contain a JSON object with \"key\": \"value\" pairs",
   "storage_error": "Storage unavailable: {error}",
   "storage_no_origin": "No page loaded — storage is unavailable",
   "ctx_storage_copy_value": "Copy value",

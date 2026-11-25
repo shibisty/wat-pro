@@ -11,3 +11,9 @@ settings.ini
 NewLauncher/venv
 .cache
 release_local
+.coverage
+.coverage.*
+coverage.xml
+junit.xml
+htmlcov/
+.pytest_cache/

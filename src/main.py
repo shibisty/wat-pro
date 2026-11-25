@@ -78,6 +78,13 @@ def run_headless(scenario_id: str):
 
     page.bridge.dataInserted.connect(on_bridge_insert)
     view.setFixedSize(scenario.get("width", 1366), scenario.get("height", 768))
+    # A never-shown QWebEngineView has NO render size: the page then sees
+    # window.innerWidth/innerHeight = 0×0 and responsive sites lay out for
+    # a zero-size window. "Shown, but not on screen" gives the page the
+    # scenario's real viewport without any window popping up.
+    from PyQt6.QtCore import Qt
+    view.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen, True)
+    view.show()
     # Zoom is purely a visual scale for viewing with your own eyes (see
     # web/zoomable_canvas.py) — there's nothing to display in headless
     # mode, and applying zoomFactor would distort
@@ -106,7 +113,8 @@ def run_headless(scenario_id: str):
             print(f"Не удалось отправить уведомление: {e}", file=sys.stderr)
 
         conn.close()
-        app.quit()
+        # exit code = result, so Task Scheduler (and tests/CI) can see a failed run
+        app.exit(0 if success else 1)
 
     def on_load_finished(ok):
         if not ok:
