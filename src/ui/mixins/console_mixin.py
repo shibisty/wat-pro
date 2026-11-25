@@ -7,6 +7,9 @@ class ConsoleMixin:
     def log(self, text, level="info"):
         self.log_entries.append((text, level))
         self._append_log_line(text, level)
+        from ...core.runtime_options import OPTIONS
+        if OPTIONS.dev:  # --dev: mirror the log to the console window
+            print(f"[{level}] {text}", flush=True)
 
     def _append_log_line(self, text, level):
         c = THEMES[self.theme]

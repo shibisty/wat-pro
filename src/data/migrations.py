@@ -17,12 +17,19 @@ Safe to call on every start: with nothing left to move it does nothing,
 except creating an empty default project on a fresh install.
 """
 
+import json
 import os
 import shutil
 from dataclasses import dataclass, field
 
-from ..core.config import LEGACY_SCENARIOS_DIR
+from ..core.config import LEGACY_SCENARIOS_DIR, APP_DIR
 from . import projects_repo
+
+# Jobs whose Windows tasks still have to be re-created. Kept in a file, not
+# only in memory: the LAUNCHER usually runs the migration first, but only
+# the PROGRAM can build the right task command line (its own executable),
+# so it picks the list up on its next start (take_pending_reregistration).
+PENDING_FILE = os.path.join(APP_DIR, "pending_task_reregistration.json")
 
 
 @dataclass
@@ -95,10 +102,42 @@ def migrate_to_projects(conn, default_name: str) -> MigrationResult:
         marks = ",".join("?" * len(job_ids))
         result.jobs_to_reregister = [dict(r) for r in conn.execute(
             f"SELECT * FROM cron_jobs WHERE id IN ({marks})", job_ids)]
+        _add_pending(result.jobs_to_reregister, pid)
     return result
 
 
-def reregister_windows_tasks(jobs, project_id, bridge=None) -> list:
+def _add_pending(jobs, project_id):
+    pending = _read_pending()
+    known = {j["task_name"] for j in pending}
+    for job in jobs:
+        if job["task_name"] not in known:
+            pending.append({"project_id": project_id, **{k: job[k] for k in
+                            ("task_name", "scenario_id", "schedule_type", "schedule_value")}})
+    with open(PENDING_FILE, "w", encoding="utf-8") as f:
+        json.dump(pending, f, ensure_ascii=False, indent=2)
+
+
+def _read_pending() -> list:
+    try:
+        with open(PENDING_FILE, "r", encoding="utf-8") as f:
+            data = json.load(f)
+        return data if isinstance(data, list) else []
+    except (OSError, ValueError):
+        return []
+
+
+def take_pending_reregistration() -> list:
+    """Jobs waiting for their Windows task to be re-created; the list is
+    removed once taken (the caller re-creates them right away)."""
+    pending = _read_pending()
+    try:
+        os.remove(PENDING_FILE)
+    except OSError:
+        pass
+    return pending
+
+
+def reregister_windows_tasks(jobs, project_id=None, bridge=None) -> list:
     """Re-creates existing Windows tasks of migrated jobs with the new command
     line. Returns [(task_name, error_or_None)]. Tasks that no longer exist in
     Task Scheduler are left alone (the user deleted them)."""
@@ -113,7 +152,7 @@ def reregister_windows_tasks(jobs, project_id, bridge=None) -> list:
             continue
         try:
             bridge.create_task(name, job["scenario_id"], job["schedule_type"], job["schedule_value"],
-                               project_id=project_id)
+                               project_id=job.get("project_id") or project_id)
             report.append((name, None))
         except Exception as e:  # keep going: one broken task shouldn't block the others
             report.append((name, str(e)))

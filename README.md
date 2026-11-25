@@ -58,6 +58,27 @@ Now the HTML view refreshes automatically only once when navigating to a new
 page. After that, refreshing is done manually using the **🔄 Refresh**
 button in the HTML panel header.
 
+## Launcher
+
+```bash
+python run_launcher.py        # the launcher (normal way to start)
+python run.py --project <id>  # the program directly with a project
+```
+
+The launcher (`launcher/`, PyQt6 + an HTML interface over QWebChannel) shows
+versions, updates and what's new; **Start** opens the project list, where
+projects are created, imported/exported, duplicated or moved to the trash, and
+opened. A project opens as `run.py --project <id>` plus the **program launch
+options** from the launcher settings (common for all projects: start page,
+scenario, language/theme, window, monitor, browser full screen, User-Agent,
+proxy, DevTools port, certificate errors, GPU, extra Chromium flags, log
+console). The program accepts the same options on its own command line
+(`python run.py --help`). One window per project: opening an already open
+project brings its window to the front.
+
+Build: `pyinstaller launcher.spec` → `dist/launcher/`; installed layout is
+`<root>/launcher/launcher.exe` + `<root>/app/` (see `launcher/target.py`).
+
 ## Tests
 
 ```bash

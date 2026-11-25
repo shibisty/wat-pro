@@ -88,6 +88,14 @@ class ScenarioMixin:
 
         self.log(f"Создан новый сценарий: {self.current_scenario_name}")
 
+    def _remember_last_scenario(self, scenario_id):
+        """For the `--scenario last` launch option."""
+        from ...core import project_context
+        from ...data import projects_repo
+        pid = project_context.current_id()
+        if pid and projects_repo.get_project(pid):
+            projects_repo.update_project(pid, last_scenario_id=scenario_id)
+
     def on_scenario_selected(self, index):
         """Auto-load on list selection — there's no separate "Load" button anymore."""
         if index < 0:
@@ -106,6 +114,7 @@ class ScenarioMixin:
         self.current_scenario_name = data["name"]
         self.steps = data["steps"]
         self._refresh_steps_list()
+        self._remember_last_scenario(data["id"])
 
         # restore the browser window size and zoom saved with the scenario
         self.width_spin.setValue(data.get("width", 1366))

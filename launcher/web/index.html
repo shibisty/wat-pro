@@ -1,0 +1,134 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WAT Pro</title>
+<link rel="stylesheet" href="app.css">
+<script src="qrc:///qtwebchannel/qwebchannel.js"></script>
+</head>
+<body class="loading">
+<div class="shell">
+  <nav class="sidebar">
+    <div class="brand">
+      <div class="logo">W</div>
+      <div>
+        <div class="brand-name">WAT Pro</div>
+        <div class="brand-sub" data-i18n="launcher_subtitle"></div>
+      </div>
+    </div>
+    <button class="nav" data-view="home"><span class="ico">⌂</span><span data-i18n="launcher_nav_home"></span></button>
+    <button class="nav" data-view="projects"><span class="ico">▤</span><span data-i18n="launcher_nav_projects"></span></button>
+    <button class="nav" data-view="settings"><span class="ico">⚙</span><span data-i18n="launcher_nav_settings"></span></button>
+    <div class="spacer"></div>
+    <div class="versions" id="versions"></div>
+  </nav>
+
+  <main>
+    <!-- HOME -->
+    <section class="view" id="view-home">
+      <div class="hero card">
+        <div>
+          <h1>WAT Pro</h1>
+          <p class="muted" data-i18n="launcher_hero_text"></p>
+        </div>
+        <button class="btn primary big" id="start-btn"><span data-i18n="launcher_btn_start"></span> →</button>
+      </div>
+      <div class="grid-2">
+        <div class="card" id="update-card">
+          <h2 data-i18n="launcher_updates"></h2>
+          <div class="update-status" id="update-status"></div>
+          <div class="progress hidden" id="update-progress"><div></div></div>
+          <div class="row gap">
+            <button class="btn" id="check-updates-btn" data-i18n="launcher_btn_check_updates"></button>
+          </div>
+        </div>
+        <div class="card">
+          <h2 data-i18n="launcher_recent"></h2>
+          <div id="recent-projects" class="recent"></div>
+        </div>
+      </div>
+      <div class="card changelog-card">
+        <h2 data-i18n="launcher_changelog"></h2>
+        <pre id="changelog" class="changelog"></pre>
+      </div>
+    </section>
+
+    <!-- PROJECTS -->
+    <section class="view" id="view-projects">
+      <header class="view-head">
+        <h1 data-i18n="launcher_projects_title"></h1>
+        <div class="row gap">
+          <input type="search" id="project-search" data-i18n-placeholder="launcher_search_placeholder">
+          <button class="btn" id="import-btn" data-i18n="launcher_import"></button>
+          <button class="btn primary" id="new-project-btn" data-i18n="launcher_btn_new_project"></button>
+        </div>
+      </header>
+      <div id="projects" class="project-grid"></div>
+      <div id="projects-empty" class="empty hidden">
+        <div class="empty-ico">▤</div>
+        <p data-i18n="launcher_no_projects"></p>
+        <button class="btn primary" id="empty-new-btn" data-i18n="launcher_btn_new_project"></button>
+      </div>
+    </section>
+
+    <!-- SETTINGS -->
+    <section class="view" id="view-settings">
+      <header class="view-head">
+        <h1 data-i18n="launcher_nav_settings"></h1>
+        <div class="row gap">
+          <span class="saved hidden" id="saved-note" data-i18n="launcher_saved"></span>
+          <button class="btn primary" id="save-settings-btn" data-i18n="launcher_save"></button>
+        </div>
+      </header>
+      <div class="card">
+        <h2 data-i18n="launcher_settings_general"></h2>
+        <div class="form">
+          <label data-i18n="launcher_settings_language"></label>
+          <select id="set-language"></select>
+          <label data-i18n="launcher_settings_theme"></label>
+          <div class="segmented" id="set-theme">
+            <button data-value="system" data-i18n="launcher_theme_system"></button>
+            <button data-value="light" data-i18n="launcher_theme_light"></button>
+            <button data-value="dark" data-i18n="launcher_theme_dark"></button>
+          </div>
+          <span></span>
+          <label class="check"><input type="checkbox" id="set-auto-update"><span data-i18n="launcher_settings_auto_update"></span></label>
+          <span></span>
+          <label class="check"><input type="checkbox" id="set-close-on-start"><span data-i18n="launcher_settings_close_on_start"></span></label>
+        </div>
+      </div>
+      <div class="card">
+        <div class="row between">
+          <div>
+            <h2 data-i18n="launcher_settings_launch"></h2>
+            <p class="muted small" data-i18n="launcher_settings_launch_hint"></p>
+          </div>
+          <button class="btn" id="reset-launch-btn" data-i18n="launcher_reset"></button>
+        </div>
+        <div id="launch-form"></div>
+        <div class="command">
+          <div class="muted small" data-i18n="launcher_command_preview"></div>
+          <code id="command-preview"></code>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<div class="modal-backdrop hidden" id="modal">
+  <div class="modal card">
+    <h2 id="modal-title"></h2>
+    <div id="modal-body"></div>
+    <div class="error-text" id="modal-error"></div>
+    <div class="row end gap">
+      <button class="btn" id="modal-cancel" data-i18n="launcher_cancel"></button>
+      <button class="btn primary" id="modal-ok"></button>
+    </div>
+  </div>
+</div>
+<div class="toast hidden" id="toast"></div>
+<div class="menu hidden" id="card-menu"></div>
+<script src="app.js"></script>
+</body>
+</html>

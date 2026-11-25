@@ -12,7 +12,6 @@ see scheduler/task_scheduler_bridge.py):
     found by the scenario id)
 """
 
-import argparse
 import sys
 
 from PyQt6.QtWidgets import QApplication
@@ -21,15 +20,43 @@ from PyQt6.QtGui import QIcon
 from .core.config import APP_NAME, APP_FULL_NAME, ICON_PATH
 
 
-def run_gui(project_id=None):
-    from .ui.shell import AppShell
+def _open_dev_console():
+    """--dev in a windowed (no console) build: attach a console window so
+    the log printed to stdout is visible."""
+    if sys.platform != "win32":
+        return
+    try:
+        import ctypes
+        if ctypes.windll.kernel32.GetConsoleWindow() == 0:
+            ctypes.windll.kernel32.AllocConsole()
+            sys.stdout = open("CONOUT$", "w", encoding="utf-8", buffering=1)
+            sys.stderr = sys.stdout
+    except Exception:
+        pass
 
+
+def run_gui(opts):
+    from .ui.shell import AppShell
+    from .core.single_instance import SingleInstance, bring_to_front
+
+    if opts.dev:
+        _open_dev_console()
     app = QApplication(sys.argv)
     app.setApplicationName(APP_NAME)
     app.setApplicationDisplayName(APP_FULL_NAME)
     app.setWindowIcon(QIcon(ICON_PATH))
-    win = AppShell(project_id=project_id)
-    win.show()
+
+    # the launcher always passes --project: check before building the window
+    if opts.project and SingleInstance(opts.project).notify_running_instance():
+        sys.exit(0)
+
+    win = AppShell(project_id=opts.project, options=opts)
+    instance = SingleInstance(win.project_id, app)
+    if not opts.project and instance.notify_running_instance():
+        sys.exit(0)
+    instance.listen()
+    instance.activationRequested.connect(lambda: bring_to_front(win))
+    win.show_with_options()
     sys.exit(app.exec())
 
 
@@ -153,25 +180,17 @@ def run_headless(scenario_id: str, project_id: str = None):
     sys.exit(app.exec())
 
 
-def main():
-    parser = argparse.ArgumentParser(description=APP_FULL_NAME)
-    parser.add_argument(
-        "--project", type=str, metavar="ID",
-        help="Проект, с которым работает этот процесс (по умолчанию — последний открытый)",
-    )
-    parser.add_argument(
-        "--run-scenario", type=str, metavar="ID",
-        help="Headless-прогон сценария по id (для запуска из Планировщика заданий)",
-    )
-    # tolerant: Qt (-platform …) and future launcher options must not crash startup
-    args, _unknown = parser.parse_known_args()
+def main(argv=None):
+    from .core import runtime_options
 
-    if args.run_scenario is not None:
-        run_headless(args.run_scenario, args.project)
+    opts = runtime_options.parse_args(sys.argv[1:] if argv is None else argv, APP_FULL_NAME)
+    runtime_options.apply_environment(opts)  # Chromium flags: before QApplication
+
+    if opts.run_scenario is not None:
+        run_headless(opts.run_scenario, opts.project)
     else:
-        run_gui(args.project)
+        run_gui(opts)
 
 
 if __name__ == "__main__":
     main()
-    

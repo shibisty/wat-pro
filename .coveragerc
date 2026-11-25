@@ -1,5 +1,5 @@
 [run]
-source = src, tools
+source = src, tools, launcher
 # the headless tests run the program in a subprocess — measure it too
 patch = subprocess
 parallel = True

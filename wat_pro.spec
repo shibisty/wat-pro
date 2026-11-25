@@ -5,12 +5,12 @@ import glob
 
 block_cipher = None
 
-hiddenimports = collect_submodules("qt_test_tool")
+hiddenimports = collect_submodules("src")
 
 datas = []
-for f in glob.glob("qt_test_tool/translations/*.json"):
+for f in glob.glob("src/translations/*.json"):
     datas.append((f, "translations"))
-for f in glob.glob("qt_test_tool/resources/*"):
+for f in glob.glob("src/resources/*"):
     datas.append((f, "resources"))
 
 a = Analysis(
@@ -40,7 +40,7 @@ exe = EXE(
     strip=False,
     upx=False,
     console=False,
-    icon="qt_test_tool/resources/icon.ico",
+    icon="src/resources/icon.ico",
 )
 
 coll = COLLECT(

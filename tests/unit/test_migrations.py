@@ -49,6 +49,11 @@ def test_legacy_scenarios_rows_and_jobs_move_into_a_project(app_dir, conn):
     again = migrations.migrate_to_projects(conn, "My scenarios")
     assert not again.changed and len(projects_repo.list_projects()) == 1
 
+    # the launcher migrates first; the program re-creates the tasks later
+    pending = migrations.take_pending_reregistration()
+    assert [(j["task_name"], j["project_id"]) for j in pending] == [("QtTestTool_Login_1", pid)]
+    assert migrations.take_pending_reregistration() == []  # taken once
+
 
 def test_late_legacy_files_join_the_same_project(app_dir, conn):
     legacy_scenario(app_dir, "a", "A")
@@ -95,6 +100,7 @@ def test_reregister_windows_tasks():
         {"task_name": "t3", "scenario_id": "s3", "schedule_type": "minutely", "schedule_value": "15"},
     ]
     bridge = FakeBridge(existing={"t1", "t3"}, fail={"t3"})
+    jobs[0]["project_id"] = "from-job"
     report = migrations.reregister_windows_tasks(jobs, "P", bridge=bridge)
-    assert bridge.created == [("t1", "s1", "daily", "03:00", "P")]
+    assert bridge.created == [("t1", "s1", "daily", "03:00", "from-job")]
     assert report == [("t1", None), ("t3", "access denied")]

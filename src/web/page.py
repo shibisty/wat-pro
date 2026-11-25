@@ -125,6 +125,10 @@ def configure_profile(profile, interceptor, accept_language, navigator_language,
     """
     profile.setUrlRequestInterceptor(interceptor)
     profile.setHttpAcceptLanguage(accept_language)
+    # --user-agent from the launcher's launch options (this run only)
+    from ..core.runtime_options import OPTIONS
+    if OPTIONS.user_agent:
+        profile.setHttpUserAgent(OPTIONS.user_agent)
     scripts = profile.scripts()
     scripts.clear()
 

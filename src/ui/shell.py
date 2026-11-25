@@ -39,8 +39,10 @@ PAGES = [
 
 
 class AppShell(QMainWindow):
-    def __init__(self, project_id=None):
+    def __init__(self, project_id=None, options=None):
         super().__init__()
+        from ..core.runtime_options import RuntimeOptions
+        self.options = options or RuntimeOptions()
         self.setWindowTitle(APP_FULL_NAME)
         self.setWindowIcon(QIcon(ICON_PATH))
         self.resize(1800, 1100)
@@ -59,6 +61,13 @@ class AppShell(QMainWindow):
         if not saved_language:
             self.settings.setValue("profile/language", self.language)
         self.settings.sync()
+        # launch options override for THIS run only (not saved)
+        if self.options.theme in ("light", "dark"):
+            self.theme = self.options.theme
+        elif self.options.theme == "system":
+            self.theme = detect_system_theme()
+        if self.options.lang in SUPPORTED_LANGUAGES:
+            self.language = self.options.lang
 
         self.tr_dict = load_translations(self.language)
         QApplication.instance().setLayoutDirection(
@@ -352,12 +361,13 @@ class AppShell(QMainWindow):
 
     def _report_migration(self):
         m = self.migration
-        if not m.changed:
-            return
         editor = self.pages["scenario_editor"]
-        name = self.project().get("name", "") if m.project_id == self.project_id else m.project_id
-        editor.log(self.t("log_project_migrated").format(count=m.moved_scenarios, project=name), "ok")
-        for task_name, error in migrations.reregister_windows_tasks(m.jobs_to_reregister, m.project_id):
+        if m.moved_scenarios:
+            target = projects_repo.get_project(m.project_id) or {}
+            editor.log(self.t("log_project_migrated").format(
+                count=m.moved_scenarios, project=target.get("name", m.project_id)), "ok")
+        # pending from this start OR from an earlier migration done by the launcher
+        for task_name, error in migrations.reregister_windows_tasks(migrations.take_pending_reregistration()):
             if error:
                 editor.log(self.t("log_task_reregister_failed").format(task=task_name, error=error), "error")
             else:
@@ -405,3 +415,38 @@ class AppShell(QMainWindow):
             QMessageBox.critical(self, "", str(e))
             return
         self.pages["scenario_editor"].log(self.t("log_project_exported").format(path=path), "ok")
+
+    # ---------------- Launch options (from the launcher) ----------------
+    def show_with_options(self):
+        """show() + the window/page/scenario launch options. Called by main.py
+        instead of a plain show()."""
+        from PyQt6.QtCore import QTimer
+        from ..core.runtime_options import PAGE_KEYS
+        opts = self.options
+        screens = QApplication.screens()
+        if opts.screen is not None and 0 <= opts.screen < len(screens):
+            geo = screens[opts.screen].availableGeometry()
+            self.move(geo.topLeft())
+            self.resize(min(self.width(), geo.width()), min(self.height(), geo.height()))
+        if opts.window == "maximized":
+            self.showMaximized()
+        elif opts.window == "fullscreen":
+            self.showFullScreen()
+        else:
+            self.show()
+        if opts.page in PAGE_KEYS:
+            self.switch_page(PAGE_KEYS[opts.page])
+        editor = self.pages["scenario_editor"]
+        if opts.scenario:
+            scenario_id = opts.scenario
+            if scenario_id == "last":
+                scenario_id = self.project().get("last_scenario_id")
+            if scenario_id:
+                idx = editor.scenario_combo.findData(scenario_id)
+                if idx >= 0:
+                    editor.scenario_combo.setCurrentIndex(idx)
+                    editor._load_scenario(scenario_id)
+                else:
+                    editor.log(self.t("log_launch_scenario_missing").format(id=scenario_id), "error")
+        if opts.browser_fullscreen:
+            QTimer.singleShot(300, editor.enter_browser_fullscreen)
