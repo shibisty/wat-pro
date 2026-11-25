@@ -39,7 +39,16 @@ def test_store_layout_same_folder(tmp_path, monkeypatch):
 def test_dev_python_prefers_program_venv(tmp_path, monkeypatch):
     monkeypatch.setattr(target, "ROOT_DIR", str(tmp_path))
     assert target.dev_python() == sys.executable
-    py = tmp_path / "venv" / "Scripts" / "python.exe"
+    py = tmp_path / "venv" / ("Scripts/python.exe" if sys.platform == "win32" else "bin/python")
     py.parent.mkdir(parents=True)
     py.write_text("")
     assert target.dev_python() == str(py)
+
+
+def test_version_json_with_bom_and_api(tmp_path, monkeypatch):
+    """release.ps1 / build_msix.ps1 write version.json with PowerShell (UTF-8 BOM)."""
+    monkeypatch.setenv("WATPRO_APP_DIR", str(tmp_path))
+    (tmp_path / "version.json").write_bytes('﻿{"version": "1.2.3", "project_api": 1}'.encode("utf-8"))
+    assert target.program_version() == "1.2.3" and target.program_api_version() == 1
+    (tmp_path / "version.json").write_text('{"version": "1.0.0"}', encoding="utf-8")
+    assert target.program_api_version() == 0  # an install from before the project commands

@@ -80,7 +80,9 @@ if ($Notes) { $notesArg = @("--notes", $Notes) }
 
 Step "Channel: app"
 Copy-Item $programDist "$Out\app" -Recurse
-Write-Json "$Out\app\version.json" @{ version = $Version }
+# project_api: the launcher only talks to programs that have its project commands
+$projectApi = [int]([regex]::Match((Get-Content src\version.py -Raw), 'PROJECT_API\s*=\s*(\d+)').Groups[1].Value)
+Write-Json "$Out\app\version.json" @{ version = $Version; project_api = $projectApi }
 Copy-Item changelog.txt "$Out\app\changelog.txt"
 
 Step "Channel: launcher"

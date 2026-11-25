@@ -3,9 +3,25 @@
 import pytest
 from PyQt6.QtWidgets import QDialog, QCheckBox, QComboBox, QLineEdit
 
-from src.data import projects_repo
+from src.data import projects_repo  # the test checks what the PROGRAM sees
 
 pytestmark = pytest.mark.ui
+PICKER = "launcher.project_dialogs.ProjectPickerDialog"
+
+
+def in_process_api(lang=None):
+    """The launcher's real ProgramApi, but the program's project commands run
+    in this process instead of a child process (fast; same contract)."""
+    from launcher.program_api import ProgramApi
+    from src import project_cli
+
+    class Done:
+        stderr = ""
+
+    def runner(argv, timeout):
+        project_cli.main([a for a in argv if a.startswith("--")])
+        return Done()
+    return ProgramApi(lang=lang, runner=runner, api_version=lambda: 1)
 
 
 @pytest.fixture
@@ -14,7 +30,8 @@ def controller(tmp_path, monkeypatch):
     from launcher.controller import LauncherController
     monkeypatch.setattr(lc, "CONFIG_PATH", str(tmp_path / "launcher.json"))
     started = []
-    c = LauncherController(cfg=lc.load(), starter=lambda *args: started.append(list(args)))
+    c = LauncherController(cfg=lc.load(), starter=lambda *args: started.append(list(args)),
+                           api_factory=in_process_api)
     c.cfg["language"] = "en"
     c.reload_translations()
     c.started_args = started
@@ -59,7 +76,7 @@ def test_start_opens_project_window_and_starts_program(window, qtbot, monkeypatc
         dlg._select(pid)
         dlg.open_selected()
         return True
-    monkeypatch.setattr("src.widgets.project_dialogs.ProjectPickerDialog.exec", fake_exec)
+    monkeypatch.setattr(PICKER + ".exec", fake_exec)
     window.start()
     assert window.c.started_args[-1][:2] == ["--project", pid]
     assert window.isVisible()
@@ -68,14 +85,14 @@ def test_start_opens_project_window_and_starts_program(window, qtbot, monkeypatc
 def test_close_on_start(window, qtbot, monkeypatch):
     pid = projects_repo.create_project("Closer")
     window.c.cfg["close_on_start"] = True
-    monkeypatch.setattr("src.widgets.project_dialogs.ProjectPickerDialog.exec",
+    monkeypatch.setattr(PICKER + ".exec",
                         lambda dlg: (dlg._select(pid), dlg.open_selected(), True)[-1])
     window.start()
     qtbot.waitUntil(lambda: not window.isVisible(), timeout=3000)
 
 
 def test_cancelled_project_window_starts_nothing(window, monkeypatch):
-    monkeypatch.setattr("src.widgets.project_dialogs.ProjectPickerDialog.exec", lambda dlg: False)
+    monkeypatch.setattr(PICKER + ".exec", lambda dlg: False)
     window.start()
     assert window.c.started_args == []
 
@@ -138,9 +155,9 @@ def test_language_and_theme_apply_after_save(window, qtbot, monkeypatch):
 
 
 def test_project_window_context_actions(qtbot, controller, monkeypatch, tmp_path):
-    from src.widgets.project_dialogs import ProjectPickerDialog, ProjectSettingsDialog
+    from launcher.project_dialogs import ProjectPickerDialog, ProjectSettingsDialog
     pid = projects_repo.create_project("Ctx", "first line\nsecond")
-    dlg = ProjectPickerDialog(None, controller.t, None)
+    dlg = ProjectPickerDialog(controller.api(), controller.t, None)
     qtbot.addWidget(dlg)
     dlg._select(pid)
 
@@ -149,7 +166,7 @@ def test_project_window_context_actions(qtbot, controller, monkeypatch, tmp_path
     assert projects_repo.get_project(pid)["name"] == "Ctx 2"
 
     out = tmp_path / "ctx.watproj"
-    monkeypatch.setattr("src.widgets.project_dialogs.QFileDialog.getSaveFileName", lambda *a, **k: (str(out), ""))
+    monkeypatch.setattr("launcher.project_dialogs.QFileDialog.getSaveFileName", lambda *a, **k: (str(out), ""))
     dlg._select(pid)
     dlg.export_selected()
     assert out.exists()
@@ -159,6 +176,39 @@ def test_project_window_context_actions(qtbot, controller, monkeypatch, tmp_path
     dlg._select(pid)
     dlg.delete_selected()  # current_id is None in the launcher: any project can go
     assert projects_repo.get_project(pid) is None
+    assert "Ctx 2" not in dlg.item_names()
+
+
+def test_project_window_shows_program_errors(qtbot, controller, monkeypatch):
+    """An open project can't be deleted: the program refuses, the launcher says why."""
+    from launcher.project_dialogs import ProjectPickerDialog
+    from PyQt6.QtWidgets import QMessageBox
+    from src import project_cli
+    pid = projects_repo.create_project("Busy")
+    monkeypatch.setattr(project_cli, "_project_is_open", lambda p: p == pid)
+    shown = []
+    monkeypatch.setattr(QMessageBox, "question", lambda *a, **k: QMessageBox.StandardButton.Yes)
+    monkeypatch.setattr(QMessageBox, "critical", lambda parent, title, text: shown.append(text))
+    dlg = ProjectPickerDialog(controller.api(), controller.t, None)
+    qtbot.addWidget(dlg)
+    dlg._select(pid)
+    dlg.delete_selected()
+    assert projects_repo.get_project(pid) is not None
+    assert shown and shown[0].startswith(controller.t("launcher_api_error_open"))
+
+
+def test_too_old_program_is_not_asked(qtbot, controller, monkeypatch):
+    from launcher.program_api import ProgramApi
+    from launcher.project_dialogs import ProjectPickerDialog
+    from PyQt6.QtWidgets import QMessageBox
+    called = []
+    api = ProgramApi(runner=lambda *a: called.append(a), api_version=lambda: 0)
+    shown = []
+    monkeypatch.setattr(QMessageBox, "critical", lambda parent, title, text: shown.append(text))
+    dlg = ProjectPickerDialog(api, controller.t, None)
+    qtbot.addWidget(dlg)
+    assert called == [] and dlg.list.count() == 0
+    assert shown[0].startswith(controller.t("launcher_api_error_too_old"))
 
 
 # ---------------- program updates from the launcher window ----------------
@@ -166,7 +216,7 @@ def test_project_window_context_actions(qtbot, controller, monkeypatch, tmp_path
 @pytest.fixture
 def update_window(qtbot, qapp, controller, update_server, installed_app, monkeypatch):
     from launcher.window import LauncherWindow
-    monkeypatch.setattr("src.core.single_instance.is_program_running", lambda: False)
+    monkeypatch.setattr("launcher.running.is_program_running", lambda: False)
     controller.cfg["update_url"] = update_server.url
     style, direction = qapp.styleSheet(), qapp.layoutDirection()
 
@@ -206,13 +256,13 @@ def test_manual_mode_offers_install_button(update_window, update_server, install
 
 def test_program_running_postpones_install(update_window, update_server, installed_app, qtbot, monkeypatch):
     update_server.publish("0.2.0", {"wat_pro.exe": b"new exe"})
-    monkeypatch.setattr("src.core.single_instance.is_program_running", lambda: True)
+    monkeypatch.setattr("launcher.running.is_program_running", lambda: True)
     win = update_window(auto=True)
     qtbot.waitUntil(lambda: bool(win._update_state and win._update_state[0] == "ready_busy"), timeout=15000)
     assert (installed_app / "wat_pro.exe").read_bytes() == b"old exe"
     assert win.check_btn.text() == win.c.t("launcher_btn_install")
 
-    monkeypatch.setattr("src.core.single_instance.is_program_running", lambda: False)
+    monkeypatch.setattr("launcher.running.is_program_running", lambda: False)
     win.check_updates()  # "Install" — no new download needed
     qtbot.waitUntil(lambda: win._update_state[0] == "installed", timeout=15000)
     assert (installed_app / "wat_pro.exe").read_bytes() == b"new exe"

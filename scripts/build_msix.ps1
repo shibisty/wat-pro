@@ -52,6 +52,14 @@ if (Test-Path $msixSrcDir) { Remove-Item $msixSrcDir -Recurse -Force }
 New-Item -ItemType Directory $msixSrcDir | Out-Null
 Copy-Item $LauncherDir "$msixSrcDir\launcher" -Recurse
 Copy-Item $AppDir "$msixSrcDir\app" -Recurse
+# the launcher reads the program's version and project API from app\version.json
+# (release.ps1 output already has it; a plain PyInstaller dist doesn't)
+if (-not (Test-Path "$msixSrcDir\app\version.json")) {
+    $verText = Get-Content src\version.py -Raw
+    $ver = [regex]::Match($verText, 'VERSION\s*=\s*"([^"]+)"').Groups[1].Value
+    $api = [int]([regex]::Match($verText, 'PROJECT_API\s*=\s*(\d+)').Groups[1].Value)
+    @{ version = $ver; project_api = $api } | ConvertTo-Json | Set-Content "$msixSrcDir\app\version.json" -Encoding UTF8
+}
 Get-ChildItem $msixSrcDir -Recurse -Include "manifest.json","manifest.json.sig" | Remove-Item
 Copy-Item "msix\AppxManifest.xml" "$msixSrcDir\AppxManifest.xml"
 Copy-Item "msix\Images" "$msixSrcDir\Images" -Recurse

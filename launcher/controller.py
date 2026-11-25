@@ -6,20 +6,20 @@ settings_dialog.py) only display this and call it.
 
 from PyQt6.QtCore import QSettings
 
-from src.core.config import SETTINGS_PATH
-from src.core.i18n import SUPPORTED_LANGUAGES, RTL_LANGUAGES, load_translations, detect_system_language
-from src.data import projects_repo, migrations
-
 from . import config as launcher_config, launch_params, target, updates
+from .i18n import LANGUAGES as SUPPORTED_LANGUAGES, RTL_LANGUAGES, load_translations, detect_system_language
+from .paths import PROGRAM_SETTINGS_PATH
+from .program_api import ProgramApi
 from .version import VERSION, STORE_BUILD
 
 URL_PATTERN = r"^https?://[^\s/]+(/\S*)?$"
 
 
 class LauncherController:
-    def __init__(self, cfg=None, starter=None):
+    def __init__(self, cfg=None, starter=None, api_factory=None):
         self.cfg = cfg if cfg is not None else launcher_config.load()
         self._starter = starter or target.start_program
+        self._api_factory = api_factory or ProgramApi
         self.started = []  # argv of every program start (shown in tests/diagnostics)
         self._tr = load_translations(self.language())
 
@@ -28,7 +28,8 @@ class LauncherController:
         lang = self.cfg.get("language") or ""
         if lang in SUPPORTED_LANGUAGES:
             return lang
-        saved = QSettings(SETTINGS_PATH, QSettings.Format.IniFormat).value("profile/language", "")
+        # the program's own choice, as a fallback (read only)
+        saved = QSettings(PROGRAM_SETTINGS_PATH, QSettings.Format.IniFormat).value("profile/language", "")
         return saved if saved in SUPPORTED_LANGUAGES else detect_system_language()
 
     def is_rtl(self) -> bool:
@@ -38,7 +39,7 @@ class LauncherController:
         theme = self.cfg.get("theme", "system")
         if theme in ("light", "dark"):
             return theme
-        from src.core.system_theme import detect_system_theme
+        from .system_theme import detect_system_theme
         return detect_system_theme()
 
     def t(self, key: str) -> str:
@@ -47,16 +48,11 @@ class LauncherController:
     def reload_translations(self):
         self._tr = load_translations(self.language())
 
-    # ---------------- data ----------------
-    def prepare_projects(self):
-        """The launcher is the first thing that runs: do the one-time move of
-        old scenarios into a project before listing projects."""
-        from src.data import database
-        conn = database.ensure_ready()
-        try:
-            migrations.migrate_to_projects(conn, self.t("default_project_name"))
-        finally:
-            conn.close()
+    # ---------------- projects (through the program) ----------------
+    def api(self) -> ProgramApi:
+        """Project commands of the installed program. The program also does
+        the one-time move of pre-project scenarios on the first call."""
+        return self._api_factory(lang=self.language())
 
     def versions(self) -> dict:
         return {"launcher": VERSION, "program": target.program_version()}
@@ -81,7 +77,7 @@ class LauncherController:
         return v if v and updates.is_newer(v, self.installed_version()) else None
 
     def install_update(self) -> str:
-        from src.core.single_instance import is_program_running
+        from .running import is_program_running
         if is_program_running():
             raise updates.UpdateError("busy", "the program is running")
         return updates.install(target.app_dir())
@@ -99,7 +95,7 @@ class LauncherController:
 
     def open_project(self, project_id: str) -> list:
         """Starts the program with the project; returns the argv used."""
-        if not projects_repo.get_project(project_id):
+        if not project_id:
             raise KeyError(project_id)
         args = ["--project", project_id, *self.launch_args()]
         self._starter(*args)

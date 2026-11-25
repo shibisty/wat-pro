@@ -1,12 +1,12 @@
 """
-Project windows shared by the program (File → Open project…) and the
-launcher (Start): one implementation, two callers.
+The program's project windows (File → Open project…). The launcher has its
+own copy (launcher/project_dialogs.py) that works through the program's
+project commands instead of these repositories.
 
 ProjectPickerDialog — list with search; create, import, open; per-project
 context menu (open, name & description, duplicate, export, move to trash).
-`chosen_id` is set when the user opens a project; what "open" means is up
-to the caller (the program relaunches itself, the launcher starts the
-program).
+`chosen_id` is set when the user opens a project (the program relaunches
+itself with it).
 
 ProjectSettingsDialog — name + description (create / edit).
 """

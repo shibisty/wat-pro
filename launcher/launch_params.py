@@ -2,13 +2,17 @@
 "Program launch options" in the launcher settings: what they are, how they
 are shown, and how they become command-line arguments of the program
 (parsed there by src/core/runtime_options.py — keep the two in sync; a test
-checks every option here is accepted by the program's parser).
+checks every option here is accepted by the program's parser). The value
+lists are the launcher's own copies: the launcher never imports the program.
 """
 
 import re
 
-from src.core.i18n import SUPPORTED_LANGUAGES
-from src.core.runtime_options import PAGES, THEMES, WINDOW_MODES
+from .i18n import LANGUAGES as SUPPORTED_LANGUAGES
+
+PAGES = ("editor", "scheduler", "notifications", "database")
+THEMES = ("light", "dark", "system")
+WINDOW_MODES = ("normal", "maximized", "fullscreen")
 
 # kind: choice | text | int | bool. "" in choices = not passed (program default)
 SPEC = [

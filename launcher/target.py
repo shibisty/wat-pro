@@ -42,11 +42,9 @@ def dev_python() -> str:
     """A checkout: the program runs with ITS venv (venv\\ at the repository
     root, with keyring and the rest), not with the launcher's own
     launcher\\venv, which only has what the launcher needs."""
-    for rel in (("venv", "Scripts", "python.exe"), ("venv", "bin", "python")):
-        path = os.path.join(ROOT_DIR, *rel)
-        if os.path.exists(path):
-            return path
-    return sys.executable
+    rel = ("venv", "Scripts", "python.exe") if sys.platform == "win32" else ("venv", "bin", "python")
+    path = os.path.join(ROOT_DIR, *rel)
+    return path if os.path.exists(path) else sys.executable
 
 
 def program_argv(*args) -> list:
@@ -67,16 +65,41 @@ def command_line(*args) -> str:
     return subprocess.list2cmdline(program_argv(*args))
 
 
-def program_version() -> str:
-    folder = app_dir()
-    if folder is None:
-        from src.version import VERSION
-        return VERSION
+def _dev_version_field(name):
+    """A field of src/version.py in a checkout — read as text: the launcher
+    never imports the program's code."""
+    import re
     try:
-        with open(os.path.join(folder, "version.json"), "r", encoding="utf-8") as f:
-            return str(json.load(f).get("version", "?"))
-    except (OSError, ValueError):
-        return "?"
+        with open(os.path.join(ROOT_DIR, "src", "version.py"), "r", encoding="utf-8") as f:
+            text = f.read()
+    except OSError:
+        return None
+    m = re.search(rf"^{name}\s*=\s*[\"']?([^\"'\s#]+)", text, re.M)
+    return m.group(1) if m else None
+
+
+def _version_json() -> dict:
+    try:
+        with open(os.path.join(app_dir(), "version.json"), "r", encoding="utf-8-sig") as f:  # PowerShell writes a BOM
+            data = json.load(f)
+        return data if isinstance(data, dict) else {}
+    except (OSError, ValueError, TypeError):
+        return {}
+
+
+def program_version() -> str:
+    if app_dir() is None:
+        return _dev_version_field("VERSION") or "?"
+    return str(_version_json().get("version", "?"))
+
+
+def program_api_version() -> int:
+    """PROJECT_API of the installed program (0 = too old: no project commands)."""
+    value = _dev_version_field("PROJECT_API") if app_dir() is None else _version_json().get("project_api")
+    try:
+        return int(value or 0)
+    except (TypeError, ValueError):
+        return 0
 
 
 def changelog_text() -> str:

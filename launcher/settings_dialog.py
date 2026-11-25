@@ -10,7 +10,7 @@ from PyQt6.QtWidgets import (
     QCheckBox, QLineEdit, QLabel, QGroupBox, QScrollArea, QPushButton, QDialogButtonBox,
 )
 
-from src.core.i18n import SUPPORTED_LANGUAGES
+from .i18n import LANGUAGES as SUPPORTED_LANGUAGES
 
 from . import launch_params
 

@@ -16,11 +16,10 @@ from PyQt6.QtWidgets import (
     QProgressBar, QApplication, QMessageBox,
 )
 
-from src.core.config import ICON_PATH
-from src.core.theming import THEMES, build_stylesheet
-from src.widgets.project_dialogs import ProjectPickerDialog
-
 from . import config as launcher_config
+from .paths import ICON_PATH
+from .project_dialogs import ProjectPickerDialog
+from .theming import THEMES, build_stylesheet
 from .controller import LauncherController
 from .settings_dialog import SettingsDialog
 from .update_worker import UpdateWorker
@@ -48,7 +47,6 @@ class LauncherWindow(QMainWindow):
     def __init__(self, controller=None):
         super().__init__()
         self.c = controller or LauncherController()
-        self.c.prepare_projects()
         self.setWindowIcon(QIcon(ICON_PATH))
         geo = self.c.cfg.get("window", {})
         self.resize(int(geo.get("width", 1000)), int(geo.get("height", 680)))
@@ -143,7 +141,7 @@ class LauncherWindow(QMainWindow):
     # ---------------- actions ----------------
     def start(self):
         """Start → project window; opening a project starts the program."""
-        dlg = ProjectPickerDialog(None, self.c.t, self, open_text_key="launcher_open")
+        dlg = ProjectPickerDialog(self.c.api(), self.c.t, self, open_text_key="launcher_open")
         if not dlg.exec() or not dlg.chosen_id:
             return
         try:

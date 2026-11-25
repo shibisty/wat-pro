@@ -4,9 +4,11 @@ Build the WAT Pro launcher:  pyinstaller launcher.spec
 Result: dist/launcher/launcher.exe — goes to <install root>/launcher/
 (the program goes to <install root>/app/, see launcher/target.py).
 
-Qt widgets interface; QtWebEngine only for the start page. Uses the
-program's data/i18n/theme modules (src.core, src.data) and the shared
-project window (src.widgets.project_dialogs) — not the program's UI.
+A separate program: Qt widgets, QtWebEngine only for the start page, its
+own translations/resources (launcher/translations, launcher/resources).
+It never imports the program's code (src/ is excluded below, and
+tests/launcher/test_independence.py checks it); projects are read and
+changed by running the program (launcher/program_api.py).
 """
 
 import glob
@@ -14,8 +16,8 @@ import glob
 block_cipher = None
 
 datas = [(f, "launcher/web") for f in glob.glob("launcher/web/*")]  # the start page
-datas += [(f, "translations") for f in glob.glob("src/translations/*.json")]
-datas += [(f, "resources") for f in glob.glob("src/resources/*")]
+datas += [(f, "translations") for f in glob.glob("launcher/translations/*.json")]
+datas += [(f, "resources") for f in glob.glob("launcher/resources/*")]
 datas += [("changelog.txt", ".")]
 
 a = Analysis(
@@ -27,9 +29,8 @@ a = Analysis(
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],
-    # the program's UI and features the launcher never imports
-    excludes=["src.ui", "src.web", "src.scheduler", "src.notifications",
-              "PyQt6.QtMultimedia", "keyring"],
+    # the program's code: the launcher must not need any of it
+    excludes=["src", "PyQt6.QtMultimedia", "keyring"],
     noarchive=False,
     cipher=block_cipher,
 )
@@ -47,7 +48,7 @@ exe = EXE(
     strip=False,
     upx=False,
     console=False,
-    icon="src/resources/icon.ico",
+    icon="launcher/resources/icon.ico",
 )
 
 coll = COLLECT(exe, a.binaries, a.zipfiles, a.datas, strip=False, upx=False, upx_exclude=[], name="launcher")

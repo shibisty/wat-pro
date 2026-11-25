@@ -8,7 +8,7 @@ def main():
     from PyQt6.QtWebEngineWidgets import QWebEngineView  # noqa: F401
     from PyQt6.QtWidgets import QApplication
     from PyQt6.QtGui import QIcon
-    from src.core.config import ICON_PATH
+    from .paths import ICON_PATH
     from .window import LauncherWindow
 
     app = QApplication(sys.argv)

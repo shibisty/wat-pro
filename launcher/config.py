@@ -11,7 +11,7 @@ import copy
 import json
 import os
 
-from src.core.config import APP_DIR
+from .paths import APP_DIR
 
 CONFIG_PATH = os.path.join(APP_DIR, "launcher.json")
 
@@ -53,7 +53,7 @@ def defaults() -> dict:
 def load(path=None) -> dict:
     cfg = defaults()
     try:
-        with open(path or CONFIG_PATH, "r", encoding="utf-8") as f:
+        with open(path or CONFIG_PATH, "r", encoding="utf-8-sig") as f:
             data = json.load(f)
     except (OSError, ValueError):
         return cfg

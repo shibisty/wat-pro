@@ -65,7 +65,24 @@ python run_launcher.py        # the launcher (normal way to start)
 python run.py --project <id>  # the program directly with a project
 ```
 
-The launcher (`launcher/`) is a Qt widgets window; HTML is used only for its
+The launcher (`launcher/`) is a **separate program** with its own process,
+venv, translations (`launcher/translations`) and resources: it never imports
+the program's code (`src/`), so updating the program (`app/`) never touches
+the running launcher. Projects are read and changed only by the program —
+the launcher runs it with a project command and reads a JSON answer
+(`src/project_cli.py`, `launcher/program_api.py`):
+
+```bash
+python run.py --list-projects --json-out answer.json
+python run.py --create-project "Shop" --description "e2e" --json-out answer.json
+#   also --get-project, --update-project, --duplicate-project, --delete-project,
+#   --export-project ID --file X.watproj, --import-project X.watproj
+```
+
+`PROJECT_API` (`src/version.py`, also written to `app/version.json`) is the
+contract version; the launcher refuses to call an older program.
+
+It is a Qt widgets window; HTML is used only for its
 start page (a placeholder for now — news/release notes later). The bottom bar
 shows versions and update status; **Start** opens the project window (the same
 one as File → Open project in the program), where projects are created,

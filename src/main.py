@@ -14,9 +14,6 @@ see scheduler/task_scheduler_bridge.py):
 
 import sys
 
-from PyQt6.QtWidgets import QApplication
-from PyQt6.QtGui import QIcon
-
 from .core.config import APP_NAME, APP_FULL_NAME, ICON_PATH
 
 
@@ -36,6 +33,8 @@ def _open_dev_console():
 
 
 def run_gui(opts):
+    from PyQt6.QtWidgets import QApplication
+    from PyQt6.QtGui import QIcon
     from .ui.shell import AppShell
     from .core.single_instance import SingleInstance, bring_to_front
 
@@ -79,6 +78,7 @@ def run_headless(scenario_id: str, project_id: str = None):
     """
     from PyQt6.QtCore import QUrl
     from PyQt6.QtWebEngineWidgets import QWebEngineView
+    from PyQt6.QtWidgets import QApplication
 
     from .core.scenario_runner import ScenarioRunner
     from .core.i18n import ACCEPT_LANGUAGE_MAP, NAVIGATOR_LOCALE_MAP
@@ -208,8 +208,13 @@ def run_headless(scenario_id: str, project_id: str = None):
 
 def main(argv=None):
     from .core import runtime_options
+    from . import project_cli
 
-    opts = runtime_options.parse_args(sys.argv[1:] if argv is None else argv, APP_FULL_NAME)
+    argv = sys.argv[1:] if argv is None else argv
+    if project_cli.is_command(argv):  # the launcher asking about projects: no window
+        sys.exit(project_cli.main(argv))
+
+    opts = runtime_options.parse_args(argv, APP_FULL_NAME)
     runtime_options.apply_environment(opts)  # Chromium flags: before QApplication
 
     if opts.run_scenario is not None:
