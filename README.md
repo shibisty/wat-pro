@@ -107,6 +107,32 @@ optional: offline or with a broken update the installed version starts.
   rollback on failure), reuses unchanged files instead of downloading them,
   and postpones the install while the program is running.
 
+## Browser extensions
+
+Chrome extensions (Manifest V3 only — a Qt WebEngine limit) belong to a
+project: **File → Extensions…** adds them from an unpacked folder, a
+.zip/.crx file or the Chrome Web Store (link or id). Each scenario's
+settings dialog switches them on/off and picks where their data lives:
+kept for the scenario (default), shared by the project, or fresh on
+every run. The 🧩 button next to the address bar opens an extension's
+toolbar popup during a run.
+
+How it works (`src/data/extensions_repo.py`, `src/web/extension_session.py`):
+
+- `projects/<id>/extensions/<ext-id>/` — the unpacked extension; a "key" is
+  written into its manifest so the id is the same everywhere (Web Store
+  packages keep their store id).
+- A run with extensions uses a throw-away named profile `wat-runs/<uuid>` in
+  Qt's profile folder (`%APPDATA%/<app>/QtWebEngine` on Windows): Qt can't
+  load extensions into off-the-record profiles, and changing a profile's
+  storage path after creating it crashes `setExtensionEnabled` in Qt 6.11.
+- The extension's data (`Local Extension Settings/<id>` = chrome.storage,
+  its IndexedDB, …) is copied from `projects/<id>/extension_data/` into the
+  profile before the run and back after it.
+- Qt implements only part of the chrome.* API (no `tabs.query`, `windows`,
+  `contextMenus`, native messaging); extensions that rely on those load but
+  won't fully work.
+
 ## Tests
 
 ```bash
