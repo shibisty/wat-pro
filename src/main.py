@@ -56,6 +56,8 @@ def run_gui(opts):
         sys.exit(0)
     instance.listen()
     instance.activationRequested.connect(lambda: bring_to_front(win))
+    from .core.single_instance import announce_program_running
+    running_marker = announce_program_running(app)  # noqa: F841 — keeps the launcher from updating app/
     win.show_with_options()
     sys.exit(app.exec())
 
@@ -88,6 +90,8 @@ def run_headless(scenario_id: str, project_id: str = None):
 
     app = QApplication(sys.argv)
     app.setApplicationName(APP_NAME)
+    from .core.single_instance import announce_program_running
+    running_marker = announce_program_running(app)  # noqa: F841
 
     conn = database.ensure_ready()
     migrations.migrate_to_projects(conn, "My scenarios")

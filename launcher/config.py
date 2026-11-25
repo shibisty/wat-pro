@@ -15,18 +15,43 @@ from src.core.config import APP_DIR
 
 CONFIG_PATH = os.path.join(APP_DIR, "launcher.json")
 
+
+def _defaults_file():
+    """launcher_defaults.json next to the packaged launcher (written by
+    scripts/release.ps1: e.g. the update server URL for this release)."""
+    import sys
+    if getattr(sys, "frozen", False):
+        return os.path.join(os.path.dirname(sys.executable), "launcher_defaults.json")
+    return None
+
 DEFAULTS = {
     "language": "",          # "" = follow the system / the program's language
     "theme": "system",       # light | dark | system
     "auto_update": True,
+    "update_url": "",        # base URL of the update server (…/app/manifest.json under it)
     "close_on_start": True,
     "launch": {},            # launch option key -> value (only non-default ones)
     "window": {"width": 1100, "height": 760, "zoom": 1.0},
 }
 
 
-def load(path=None) -> dict:
+def defaults() -> dict:
     cfg = copy.deepcopy(DEFAULTS)
+    path = _defaults_file()
+    if path:
+        try:
+            with open(path, "r", encoding="utf-8-sig") as f:
+                data = json.load(f)
+            for key in ("update_url", "auto_update", "close_on_start", "theme", "language"):
+                if key in data and isinstance(data[key], type(DEFAULTS[key])):
+                    cfg[key] = data[key]
+        except (OSError, ValueError):
+            pass
+    return cfg
+
+
+def load(path=None) -> dict:
+    cfg = defaults()
     try:
         with open(path or CONFIG_PATH, "r", encoding="utf-8") as f:
             data = json.load(f)
@@ -34,6 +59,8 @@ def load(path=None) -> dict:
         return cfg
     if not isinstance(data, dict):
         return cfg
+    if not data.get("update_url"):
+        data.pop("update_url", None)  # keep the release default unless the user set one
     for key, default in DEFAULTS.items():
         if key not in data:
             continue

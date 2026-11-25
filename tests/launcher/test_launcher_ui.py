@@ -159,3 +159,86 @@ def test_project_window_context_actions(qtbot, controller, monkeypatch, tmp_path
     dlg._select(pid)
     dlg.delete_selected()  # current_id is None in the launcher: any project can go
     assert projects_repo.get_project(pid) is None
+
+
+# ---------------- program updates from the launcher window ----------------
+
+@pytest.fixture
+def update_window(qtbot, qapp, controller, update_server, installed_app, monkeypatch):
+    from launcher.window import LauncherWindow
+    monkeypatch.setattr("src.core.single_instance.is_program_running", lambda: False)
+    controller.cfg["update_url"] = update_server.url
+    style, direction = qapp.styleSheet(), qapp.layoutDirection()
+
+    def make(auto=True):
+        controller.cfg["auto_update"] = auto
+        win = LauncherWindow(controller)
+        qtbot.addWidget(win)
+        win.show()
+        return win
+    yield make
+    qapp.setStyleSheet(style)
+    qapp.setLayoutDirection(direction)
+
+
+def test_auto_update_installs_on_start(update_window, update_server, installed_app, qtbot):
+    update_server.publish("0.2.0", {"wat_pro.exe": b"new exe"}, notes="Fixes")
+    win = update_window(auto=True)
+    qtbot.waitUntil(lambda: bool(win._update_state and win._update_state[0] == "installed"), timeout=15000)
+    assert (installed_app / "wat_pro.exe").read_bytes() == b"new exe"
+    assert "0.2.0" in win.versions_label.text()
+    assert win.update_label.text() == win.c.t("launcher_update_installed").format(version="0.2.0")
+
+
+def test_manual_mode_offers_install_button(update_window, update_server, installed_app, qtbot):
+    update_server.publish("0.2.0", {"wat_pro.exe": b"new exe"}, notes="Release notes")
+    win = update_window(auto=False)
+    assert win._update_state is None  # no automatic check
+    win.check_updates()
+    qtbot.waitUntil(lambda: bool(win._update_state and win._update_state[0] == "available"), timeout=15000)
+    assert win.check_btn.text() == win.c.t("launcher_btn_install")
+    assert win.update_label.toolTip() == "Release notes"
+    assert (installed_app / "wat_pro.exe").read_bytes() == b"old exe"
+    win.check_updates()
+    qtbot.waitUntil(lambda: win._update_state[0] == "installed", timeout=15000)
+    assert (installed_app / "wat_pro.exe").read_bytes() == b"new exe"
+
+
+def test_program_running_postpones_install(update_window, update_server, installed_app, qtbot, monkeypatch):
+    update_server.publish("0.2.0", {"wat_pro.exe": b"new exe"})
+    monkeypatch.setattr("src.core.single_instance.is_program_running", lambda: True)
+    win = update_window(auto=True)
+    qtbot.waitUntil(lambda: bool(win._update_state and win._update_state[0] == "ready_busy"), timeout=15000)
+    assert (installed_app / "wat_pro.exe").read_bytes() == b"old exe"
+    assert win.check_btn.text() == win.c.t("launcher_btn_install")
+
+    monkeypatch.setattr("src.core.single_instance.is_program_running", lambda: False)
+    win.check_updates()  # "Install" — no new download needed
+    qtbot.waitUntil(lambda: win._update_state[0] == "installed", timeout=15000)
+    assert (installed_app / "wat_pro.exe").read_bytes() == b"new exe"
+
+
+def test_offline_shows_error_and_keeps_app(update_window, installed_app, qtbot, controller):
+    controller.cfg["update_url"] = "http://127.0.0.1:9"
+    win = update_window(auto=True)
+    qtbot.waitUntil(lambda: bool(win._update_state and win._update_state[0] == "error"), timeout=15000)
+    assert win.c.t("launcher_update_err_network") in win.update_label.text()
+    assert win.check_btn.isEnabled() and win.start_btn.isEnabled()
+
+
+def test_up_to_date(update_window, update_server, qtbot):
+    update_server.publish("0.1.0", {"wat_pro.exe": b"old exe"})
+    win = update_window(auto=True)
+    qtbot.waitUntil(lambda: bool(win._update_state and win._update_state[0] == "up_to_date"), timeout=15000)
+
+
+def test_update_url_validated_in_settings(window, qtbot):
+    from launcher.settings_dialog import SettingsDialog
+    dlg = SettingsDialog(window.c, window)
+    qtbot.addWidget(dlg)
+    dlg.update_url_edit.setText("not a url")
+    dlg.save()
+    assert dlg.result() != QDialog.DialogCode.Accepted and not dlg.update_url_error.isHidden()
+    dlg.update_url_edit.setText("https://updates.example.com/wat")
+    dlg.save()
+    assert window.c.cfg["update_url"] == "https://updates.example.com/wat"

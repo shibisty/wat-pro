@@ -13,6 +13,8 @@ from src.data import projects_repo, migrations
 from . import config as launcher_config, launch_params, target, updates
 from .version import VERSION, STORE_BUILD
 
+URL_PATTERN = r"^https?://[^\s/]+(/\S*)?$"
+
 
 class LauncherController:
     def __init__(self, cfg=None, starter=None):
@@ -60,7 +62,29 @@ class LauncherController:
         return {"launcher": VERSION, "program": target.program_version()}
 
     def update_status(self) -> dict:
-        return updates.status(self.cfg)
+        return updates.status(self.cfg, target.app_dir())
+
+    # ---------------- program updates (called from a worker thread) ----------------
+    def installed_version(self) -> str:
+        return target.program_version()
+
+    def check_updates(self) -> dict:
+        return updates.check(self.cfg, self.installed_version())
+
+    def download_update(self, manifest, progress=None, cancelled=None):
+        return updates.download(manifest, target.app_dir(), progress, cancelled)
+
+    def ready_update(self):
+        """Version of a downloaded, not yet installed update (if newer)."""
+        folder = target.app_dir()
+        v = updates.ready_version(folder) if folder else None
+        return v if v and updates.is_newer(v, self.installed_version()) else None
+
+    def install_update(self) -> str:
+        from src.core.single_instance import is_program_running
+        if is_program_running():
+            raise updates.UpdateError("busy", "the program is running")
+        return updates.install(target.app_dir())
 
     @property
     def store_build(self) -> bool:
@@ -88,9 +112,16 @@ class LauncherController:
         return target.command_line("--project", "<project>", *launch_params.build_args(clean)), errors
 
     # ---------------- settings ----------------
-    def save_settings(self, language, theme, auto_update, close_on_start, launch_values) -> dict:
-        """Validates and saves. Returns {} on success, else {option_key: error_code}."""
+    def save_settings(self, language, theme, auto_update, close_on_start, launch_values,
+                      update_url=None) -> dict:
+        """Validates and saves. Returns {} on success, else {field: error_code}
+        (launch option keys, or "update_url")."""
+        import re
         launch, errors = launch_params.normalize(launch_values)
+        if update_url is not None:
+            update_url = update_url.strip()
+            if update_url and not re.match(URL_PATTERN, update_url):
+                errors["update_url"] = "format"
         if errors:
             return errors
         cfg = dict(self.cfg)
@@ -99,6 +130,8 @@ class LauncherController:
         cfg["auto_update"] = bool(auto_update)
         cfg["close_on_start"] = bool(close_on_start)
         cfg["launch"] = launch
+        if update_url is not None:
+            cfg["update_url"] = update_url
         self.cfg = cfg
         launcher_config.save(cfg)
         self.reload_translations()

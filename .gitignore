@@ -17,3 +17,6 @@ coverage.xml
 junit.xml
 htmlcov/
 .pytest_cache/
+release_keys/
+release/
+launcher/_release_key.py

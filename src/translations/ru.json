@@ -355,5 +355,22 @@
   "launch_value_mcp_off": "Выключен",
   "launcher_home_placeholder": "Здесь будут новости и описание обновлений.",
   "project_opened_at": "открыт {when}",
-  "tooltip_project_actions": "Действия с проектом"
+  "tooltip_project_actions": "Действия с проектом",
+  "launcher_update_checking": "Проверяю обновления…",
+  "launcher_update_up_to_date": "Версия {version} — последняя",
+  "launcher_update_available": "Доступна версия {version}",
+  "launcher_update_downloading": "Загружаю версию {version}…",
+  "launcher_update_installed": "Установлена версия {version}",
+  "launcher_update_ready_busy": "Версия {version} загружена — закройте программу, чтобы установить",
+  "launcher_update_error": "Не удалось обновить: {error}",
+  "launcher_update_err_network": "нет связи с сервером обновлений",
+  "launcher_update_err_signature": "неверная подпись обновления",
+  "launcher_update_err_hash": "загруженный файл повреждён",
+  "launcher_update_err_parse": "описание обновления повреждено",
+  "launcher_update_err_busy": "программа запущена",
+  "launcher_update_err_io": "ошибка файлов",
+  "launcher_update_no_key": "Для этой сборки нет ключа подписи обновлений",
+  "launcher_update_dev": "Обновления недоступны при запуске из исходников",
+  "launcher_btn_install": "Установить",
+  "launcher_settings_update_url": "Сервер обновлений"
 }

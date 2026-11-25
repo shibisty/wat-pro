@@ -81,6 +81,32 @@ project brings its window to the front.
 Build: `pyinstaller launcher.spec` → `dist/launcher/`; installed layout is
 `<root>/launcher/launcher.exe` + `<root>/app/` (see `launcher/target.py`).
 
+## Updates and releases
+
+Start chain: `updater.exe` (C, `../updater`) updates itself and the launcher,
+then starts it; the launcher updates the program (`app\`). Every step is
+optional: offline or with a broken update the installed version starts.
+
+- Channels on the server: `<url>/updater`, `<url>/launcher`, `<url>/app` —
+  each a folder with the files + `manifest.json` + `manifest.json.sig`
+  (Ed25519, the same key for all three; SHA-256 per file).
+- Keys: `python tools/release.py keygen --out release_keys` (never commit
+  `release_keys/`). The updater is built with
+  `-DUPDATER_PUBLIC_KEY_HEX=<release_public.key>`; the launcher gets the key
+  from `launcher/_release_key.py`, written by the release script.
+- Release: `.\scripts\release.ps1 -Version 0.1.1 -BaseUrl https://… -UpdaterBuild <updater build>`
+  builds program + launcher, signs the three channels into `release\`, and
+  assembles `release\install\` (what an installer puts on disk).
+  `-Store` builds the MSIX instead: entry point `launcher\launcher.exe`,
+  no updater; inside the package the launcher detects MSIX and leaves
+  updates to the Store.
+- Local testing: `python tools/local_update_server.py` serves `release\` on
+  `http://127.0.0.1:8765`; set it as the update server in the launcher
+  settings (a release build gets its URL from `launcher_defaults.json`).
+- The launcher installs a program update atomically (`app.new` → `app`,
+  rollback on failure), reuses unchanged files instead of downloading them,
+  and postpones the install while the program is running.
+
 ## Tests
 
 ```bash

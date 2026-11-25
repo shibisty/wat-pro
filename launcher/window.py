@@ -23,6 +23,7 @@ from src.widgets.project_dialogs import ProjectPickerDialog
 from . import config as launcher_config
 from .controller import LauncherController
 from .settings_dialog import SettingsDialog
+from .update_worker import UpdateWorker
 
 WEB_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "web")
 CLOSE_DELAY_MS = 300
@@ -99,7 +100,13 @@ class LauncherWindow(QMainWindow):
         bar_layout.addWidget(self.start_btn)
         layout.addWidget(bar)
 
+        self.updates = UpdateWorker(self.c, self)
+        self.updates.statusChanged.connect(self._on_update_status)
+        self.updates.progressChanged.connect(self._on_update_progress)
+        self._update_state = None
+
         self.apply_look()
+        self._start_updates()
 
     # ---------------- look & texts ----------------
     def apply_look(self):
@@ -113,12 +120,10 @@ class LauncherWindow(QMainWindow):
         v = self.c.versions()
         self.versions_label.setText(f"{t('launcher_version_program')} {v['program']}   ·   "
                                     f"{t('launcher_version_launcher')} {v['launcher']}")
-        state = self.c.update_status()["state"]
-        self.update_label.setText(t({"store": "launcher_update_store",
-                                     "not_configured": "launcher_update_not_configured"}.get(state, "launcher_update_idle")))
-        self.check_btn.setText(t("launcher_btn_check_updates"))
-        self.check_btn.setVisible(state != "store")
-        self.check_btn.setEnabled(state == "idle")
+        if self._update_state is None:
+            self._show_base_update_state()
+        else:
+            self._on_update_status(*self._update_state)
         self.settings_btn.setText("⚙  " + t("launcher_nav_settings"))
         self.start_btn.setText(t("launcher_btn_start"))
         self._load_home(colors)
@@ -154,10 +159,66 @@ class LauncherWindow(QMainWindow):
         if dlg.exec():
             self.apply_look()
 
+    # ---------------- program updates ----------------
+    def _show_base_update_state(self):
+        t = self.c.t
+        state = self.c.update_status()["state"]
+        key = {"store": "launcher_update_store", "not_configured": "launcher_update_not_configured",
+               "no_key": "launcher_update_no_key", "dev": "launcher_update_dev"}.get(state, "launcher_update_idle")
+        self.update_label.setText(t(key))
+        self.update_label.setToolTip("")
+        self.check_btn.setText(t("launcher_btn_check_updates"))
+        self.check_btn.setVisible(state != "store")
+        self.check_btn.setEnabled(state == "idle")
+        return state
+
+    def _start_updates(self):
+        """On start: install an already downloaded build, or check (and with
+        auto-update on, download and install) in the background."""
+        if self._show_base_update_state() != "idle":
+            return
+        if self.c.ready_update():
+            self.updates.start("install")
+        elif self.c.cfg.get("auto_update", True):
+            self.updates.start("auto")
+
     def check_updates(self):
-        pass  # the next stage (auto-update) fills this in; the button is disabled until then
+        if self._update_state and self._update_state[0] in ("available", "ready_busy"):
+            self.updates.start("install")
+        else:
+            self.updates.start("auto" if self.c.cfg.get("auto_update", True) else "check")
+
+    def _on_update_progress(self, value):
+        self.progress.setVisible(value >= 0)
+        if value >= 0:
+            self.progress.setValue(value)
+
+    def _on_update_status(self, state, data):
+        self._update_state = (state, data)
+        t = self.c.t
+        busy = state in ("checking", "downloading")
+        text = {
+            "checking": t("launcher_update_checking"),
+            "up_to_date": t("launcher_update_up_to_date").format(version=data.get("version", "")),
+            "available": t("launcher_update_available").format(version=data.get("version", "")),
+            "downloading": t("launcher_update_downloading").format(version=data.get("version", "")),
+            "installed": t("launcher_update_installed").format(version=data.get("version", "")),
+            "ready_busy": t("launcher_update_ready_busy").format(version=data.get("version", "")),
+            "error": t("launcher_update_error").format(
+                error=t(f"launcher_update_err_{data.get('code', 'io')}")),
+        }.get(state, "")
+        self.update_label.setText(text)
+        self.update_label.setToolTip(data.get("notes") or data.get("detail") or "")
+        self.check_btn.setEnabled(not busy)
+        self.check_btn.setText(t("launcher_btn_install") if state in ("available", "ready_busy")
+                               else t("launcher_btn_check_updates"))
+        if state == "installed":
+            v = self.c.versions()
+            self.versions_label.setText(f"{t('launcher_version_program')} {v['program']}   ·   "
+                                        f"{t('launcher_version_launcher')} {v['launcher']}")
 
     def closeEvent(self, event):
+        self.updates.cancel()
         cfg = self.c.cfg
         cfg["window"] = {"width": self.width(), "height": self.height(), "zoom": cfg.get("window", {}).get("zoom", 1.0)}
         try:

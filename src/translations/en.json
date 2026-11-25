@@ -355,5 +355,22 @@
   "launch_value_mcp_off": "Off",
   "launcher_home_placeholder": "News and release notes will appear here.",
   "project_opened_at": "opened {when}",
-  "tooltip_project_actions": "Project actions"
+  "tooltip_project_actions": "Project actions",
+  "launcher_update_checking": "Checking for updates…",
+  "launcher_update_up_to_date": "Version {version} is the latest",
+  "launcher_update_available": "Version {version} is available",
+  "launcher_update_downloading": "Downloading version {version}…",
+  "launcher_update_installed": "Version {version} installed",
+  "launcher_update_ready_busy": "Version {version} is downloaded — close the program to install it",
+  "launcher_update_error": "Update failed: {error}",
+  "launcher_update_err_network": "no connection to the update server",
+  "launcher_update_err_signature": "the update signature is invalid",
+  "launcher_update_err_hash": "a downloaded file is damaged",
+  "launcher_update_err_parse": "the update description is damaged",
+  "launcher_update_err_busy": "the program is running",
+  "launcher_update_err_io": "file error",
+  "launcher_update_no_key": "Updates are not signed for this build",
+  "launcher_update_dev": "Updates are not available when running from source",
+  "launcher_btn_install": "Install",
+  "launcher_settings_update_url": "Update server"
 }

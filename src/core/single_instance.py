@@ -66,3 +66,32 @@ def bring_to_front(window):
     window.show()
     window.raise_()
     window.activateWindow()
+
+
+# ---------------- "the program is running" marker ----------------
+# The launcher must not replace app/ while any program process runs from it.
+# Every program process listens on this name (several can on Windows, where
+# it's a named pipe; elsewhere the first one wins — good enough as a hint,
+# the swap itself also fails while app/ is in use on Windows).
+APP_RUNNING_NAME = "WATPro.App"
+
+
+def announce_program_running(parent=None):
+    server = QLocalServer(parent)
+    server.setSocketOptions(QLocalServer.SocketOption.WorldAccessOption)
+    if not server.listen(APP_RUNNING_NAME):
+        sock = QLocalSocket()
+        sock.connectToServer(APP_RUNNING_NAME)
+        if not sock.waitForConnected(200):
+            QLocalServer.removeServer(APP_RUNNING_NAME)  # stale socket after a crash
+            server.listen(APP_RUNNING_NAME)
+    return server
+
+
+def is_program_running() -> bool:
+    sock = QLocalSocket()
+    sock.connectToServer(APP_RUNNING_NAME)
+    running = sock.waitForConnected(CONNECT_TIMEOUT_MS)
+    if running:
+        sock.disconnectFromServer()
+    return running

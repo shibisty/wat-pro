@@ -49,6 +49,18 @@ class SettingsDialog(QDialog):
         self.close_on_start_check = QCheckBox(t("launcher_settings_close_on_start"))
         self.close_on_start_check.setChecked(bool(cfg.get("close_on_start", True)))
         form.addRow("", self.close_on_start_check)
+        self.update_url_edit = QLineEdit(cfg.get("update_url", ""))
+        self.update_url_edit.setPlaceholderText("https://…")
+        self.update_url_edit.setEnabled(not controller.store_build)
+        self.update_url_error = QLabel()
+        self.update_url_error.setObjectName("dialogErrorLabel")
+        self.update_url_error.hide()
+        url_cell = QWidget()
+        url_layout = QVBoxLayout(url_cell)
+        url_layout.setContentsMargins(0, 0, 0, 0)
+        url_layout.addWidget(self.update_url_edit)
+        url_layout.addWidget(self.update_url_error)
+        form.addRow(t("launcher_settings_update_url"), url_cell)
         self.tabs.addTab(general, t("launcher_settings_general"))
 
         # ---- program launch options ----
@@ -204,8 +216,14 @@ class SettingsDialog(QDialog):
         errors = self.c.save_settings(
             self.language_combo.currentData(), self.theme_combo.currentData(),
             self.auto_update_check.isChecked(), self.close_on_start_check.isChecked(),
-            self.launch_values(),
+            self.launch_values(), update_url=self.update_url_edit.text(),
         )
+        url_error = errors.pop("update_url", None)
+        self.update_url_error.setVisible(bool(url_error))
+        self.update_url_error.setText(self.c.t("launcher_error_format") if url_error else "")
+        if url_error:
+            self.tabs.setCurrentIndex(0)
+            return
         if errors:
             self.tabs.setCurrentIndex(1)
             self._show_errors(errors)

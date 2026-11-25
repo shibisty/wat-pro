@@ -34,7 +34,7 @@
   </Resources>
 
   <Applications>
-    <Application Id="WATPro" Executable="WAT Pro.exe" EntryPoint="Windows.FullTrustApplication">
+    <Application Id="WATPro" Executable="launcher\launcher.exe" EntryPoint="Windows.FullTrustApplication">
       <uap:VisualElements
         DisplayName="WAT Pro (Web Automation Tools)"
         Description="A web page automation and testing tool: scripts, JS console, form auto-fill, task scheduler, and e-mail notifications."

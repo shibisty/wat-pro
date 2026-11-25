@@ -14,15 +14,28 @@
 # minor issues such as a different Windows SDK path on your machine
 # may occur during an actual run.
 
+# Package layout (since the launcher): launcher\launcher.exe is the entry
+# point (AppxManifest Executable), the program is in app\ next to it — the
+# same layout the launcher expects in a normal installation. Inside the
+# package the launcher detects MSIX and never downloads updates itself.
+#
+#   .\scripts\release.ps1 -Version X -Store      (calls this script)
+
+param(
+    [string]$LauncherDir = "dist\launcher",
+    [string]$AppDir = "dist\WAT Pro",
+    [string]$Version = ""
+)
 $ErrorActionPreference = "Stop"
 
-$distDir = "dist\WAT Pro"
 $msixSrcDir = "msix_package_tmp"
 $outputMsix = "WATPro.msix"
 
-if (-not (Test-Path $distDir)) {
-    Write-Host "Directory '$distDir' not found. Run: pyinstaller wat_pro.spec first" -ForegroundColor Red
-    exit 1
+foreach ($d in @($LauncherDir, $AppDir)) {
+    if (-not (Test-Path $d)) {
+        Write-Host "Directory '$d' not found. Run pyinstaller (launcher.spec and the program spec) first" -ForegroundColor Red
+        exit 1
+    }
 }
 
 if (-not (Test-Path "msix\AppxManifest.xml")) {
@@ -34,9 +47,12 @@ if (Select-String -Path "msix\AppxManifest.xml" -Pattern "FILL IN FROM PARTNER C
     exit 1
 }
 
-# Build a temporary package directory: exe + _internal + manifest + images
+# Build a temporary package directory: launcher\ + app\ + manifest + images
 if (Test-Path $msixSrcDir) { Remove-Item $msixSrcDir -Recurse -Force }
-Copy-Item $distDir $msixSrcDir -Recurse
+New-Item -ItemType Directory $msixSrcDir | Out-Null
+Copy-Item $LauncherDir "$msixSrcDir\launcher" -Recurse
+Copy-Item $AppDir "$msixSrcDir\app" -Recurse
+Get-ChildItem $msixSrcDir -Recurse -Include "manifest.json","manifest.json.sig" | Remove-Item
 Copy-Item "msix\AppxManifest.xml" "$msixSrcDir\AppxManifest.xml"
 Copy-Item "msix\Images" "$msixSrcDir\Images" -Recurse
 

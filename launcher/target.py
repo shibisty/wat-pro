@@ -6,7 +6,8 @@ Installed layout (see the plan, section 1):
     <root>/app/wat_pro.exe + version.json
 Microsoft Store (MSIX): both executables in one folder.
 Dev checkout: python + run.py of this repository.
-WATPRO_APP_EXE overrides everything (tests, unusual setups).
+WATPRO_APP_DIR points at an installed program folder (tests, unusual
+setups); WATPRO_APP_EXE overrides the executable itself.
 """
 
 import json
@@ -24,6 +25,9 @@ def _frozen() -> bool:
 
 def app_dir():
     """Folder of the installed program, or None in a dev checkout."""
+    override = os.environ.get("WATPRO_APP_DIR")
+    if override:
+        return override
     if not _frozen():
         return None
     here = os.path.dirname(sys.executable)
