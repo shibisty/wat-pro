@@ -1,7 +1,8 @@
 """
 File → Claude (MCP)…: how to connect Claude to WAT Pro — the ready-made
 config for Claude Desktop and the command for Claude Code, with the real
-path of wat_mcp on this computer.
+path of the LAUNCHER's wat_mcp (launcher/mcp_proxy.py) on this computer:
+Claude keeps it running, so it must not live in the program folder.
 """
 
 import json
@@ -14,13 +15,15 @@ from PyQt6.QtWidgets import QDialog, QVBoxLayout, QHBoxLayout, QLabel, QPlainTex
 
 
 def server_command() -> list:
-    """argv that starts wat_mcp on this computer."""
+    """argv that starts the launcher's wat_mcp on this computer."""
     if getattr(sys, "frozen", False):
-        here = os.path.dirname(sys.executable)
+        root = os.path.dirname(os.path.dirname(sys.executable))  # <root>/app/WAT Pro.exe
         name = "wat_mcp.exe" if sys.platform == "win32" else "wat_mcp"
-        return [os.path.join(here, name)]
+        return [os.path.join(root, "launcher", name)]
     root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-    return [sys.executable, os.path.join(root, "mcp_server.py")]
+    rel = ("launcher", "venv", "Scripts", "python.exe") if sys.platform == "win32" else ("launcher", "venv", "bin", "python")
+    py = os.path.join(root, *rel)
+    return [py if os.path.exists(py) else sys.executable, os.path.join(root, "launcher_mcp.py")]
 
 
 def desktop_config() -> str:

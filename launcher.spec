@@ -51,4 +51,35 @@ exe = EXE(
     icon="launcher/resources/icon.ico",
 )
 
-coll = COLLECT(exe, a.binaries, a.zipfiles, a.datas, strip=False, upx=False, upx_exclude=[], name="launcher")
+# wat_mcp.exe: the MCP server Claude starts (launcher/mcp_proxy.py) — a
+# console program in the launcher folder, so it never holds app/ open
+mcp_a = Analysis(
+    ["launcher_mcp.py"],
+    pathex=[],
+    binaries=[],
+    datas=[],
+    hiddenimports=["launcher.mcp_proxy"],
+    hookspath=[],
+    hooksconfig={},
+    runtime_hooks=[],
+    excludes=["src", "PyQt6", "nacl", "keyring"],
+    noarchive=False,
+    cipher=block_cipher,
+)
+mcp_pyz = PYZ(mcp_a.pure, mcp_a.zipped_data, cipher=block_cipher)
+mcp_exe = EXE(
+    mcp_pyz,
+    mcp_a.scripts,
+    [],
+    exclude_binaries=True,
+    name="wat_mcp",
+    debug=False,
+    bootloader_ignore_signals=False,
+    strip=False,
+    upx=False,
+    console=True,
+    icon="launcher/resources/icon.ico",
+)
+
+coll = COLLECT(exe, mcp_exe, a.binaries, a.zipfiles, a.datas, mcp_a.binaries, mcp_a.zipfiles, mcp_a.datas,
+               strip=False, upx=False, upx_exclude=[], name="launcher")

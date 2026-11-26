@@ -132,7 +132,8 @@ def test_mcp_dialog_shows_working_config(shell, qtbot):
     qtbot.addWidget(dlg)
     cfg = json.loads(dlg.desktop_text.toPlainText())
     entry = cfg["mcpServers"]["wat-pro"]
-    assert entry["command"] == sys.executable and entry["args"][0].endswith("mcp_server.py")
+    # Claude starts the LAUNCHER's wat_mcp (it stays running; app/ must stay free for updates)
+    assert entry["args"][0].endswith("launcher_mcp.py")
     assert dlg.code_text.toPlainText().startswith("claude mcp add wat-pro -- ")
     copy = [b for b in dlg.findChildren(type(dlg.findChild(__import__("PyQt6.QtWidgets").QtWidgets.QPushButton)))
             if b.text() == shell.t("btn_copy")][0]

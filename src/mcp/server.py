@@ -1,14 +1,18 @@
 """
-wat_mcp — the MCP server for Claude (Claude Desktop, Claude Code, any MCP
-client). The client starts it and talks JSON-RPC 2.0 over stdin/stdout,
-one message per line; logs go to stderr. Tools: tools.py.
+The MCP server for Claude (Claude Desktop, Claude Code, any MCP client):
+JSON-RPC 2.0 messages → handle(). Tools: tools.py.
 
-    Claude Desktop, claude_desktop_config.json:
-      {"mcpServers": {"wat-pro": {"command": "C:\\\\...\\\\app\\\\wat_mcp.exe"}}}
-    Claude Code:
-      claude mcp add wat-pro -- "C:\\...\\app\\wat_mcp.exe"
-    From a checkout: python -m src.mcp
+Claude starts the LAUNCHER's wat_mcp.exe (<root>/launcher/wat_mcp.exe,
+launcher/mcp_proxy.py) — a stable path that survives program updates. It
+keeps the stdio session with Claude and hands every request to the program
+as a short process:
 
+    wat_pro.exe --mcp-request <request.json> --json-out <response.json>
+
+so the program folder (app/) is never held open between calls and the
+launcher can update it; the tools always come from the installed program.
+
+From a checkout the stdio loop can also run directly: python -m src.mcp
 Uses the same data folder as the program (WATPRO_DATA_DIR works too).
 """
 
@@ -90,6 +94,33 @@ def serve(stdin=None, stdout=None):
         if reply is not None:
             stdout.write(json.dumps(reply, ensure_ascii=False) + "\n")
             stdout.flush()
+
+
+def is_request_mode(argv) -> bool:
+    return any(a.split("=", 1)[0] == "--mcp-request" for a in argv)
+
+
+def main_request(argv) -> int:
+    """--mcp-request IN --json-out OUT: one message in, its response out
+    (the file holds JSON null for a notification)."""
+    import argparse
+    import os
+    p = argparse.ArgumentParser(add_help=False)
+    p.add_argument("--mcp-request", required=True)
+    p.add_argument("--json-out", required=True)
+    ns, _unknown = p.parse_known_args(argv)
+    try:
+        with open(ns.mcp_request, "r", encoding="utf-8") as f:
+            msg = json.load(f)
+    except (OSError, ValueError) as e:
+        reply = {"jsonrpc": "2.0", "id": None, "error": {"code": -32700, "message": f"Parse error: {e}"}}
+    else:
+        reply = handle(msg)
+    tmp = ns.json_out + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(reply, f, ensure_ascii=False)
+    os.replace(tmp, ns.json_out)
+    return 0
 
 
 def main():

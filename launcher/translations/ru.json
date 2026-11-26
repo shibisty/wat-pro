@@ -134,5 +134,10 @@
   "launcher_api_error_open": "Проект открыт в WAT Pro. Сначала закройте его окно.",
   "launcher_api_error_io": "Программа не смогла прочитать или записать файлы проекта.",
   "launcher_api_error_usage": "Программа не поняла запрос лаунчера (версии не совпадают).",
-  "launcher_api_error_failed": "WAT Pro не ответила."
+  "launcher_api_error_failed": "WAT Pro не ответила.",
+  "launcher_settings_mcp": "Claude (MCP)",
+  "launcher_copy": "Копировать",
+  "launcher_mcp_intro": "Подключите Claude (Claude Desktop, Claude Code или другой MCP-клиент) к WAT Pro: он сможет работать с вашими проектами и сценариями, запускать сценарии и действовать в открытом окне WAT Pro. Claude запускает wat_mcp из папки лаунчера; на каждый запрос отвечает установленная программа, так что инструменты обновляются вместе с ней.",
+  "launcher_mcp_desktop": "Claude Desktop — добавьте в claude_desktop_config.json (Settings → Developer → Edit Config) и перезапустите Claude:",
+  "launcher_mcp_code": "Claude Code — один раз выполните в терминале:"
 }

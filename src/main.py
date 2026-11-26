@@ -232,6 +232,9 @@ def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
     if project_cli.is_command(argv):  # the launcher asking about projects: no window
         sys.exit(project_cli.main(argv))
+    from .mcp import server as mcp_server
+    if mcp_server.is_request_mode(argv):  # one MCP request from the launcher's wat_mcp: no window
+        sys.exit(mcp_server.main_request(argv))
 
     opts = runtime_options.parse_args(argv, APP_FULL_NAME)
     runtime_options.apply_environment(opts)  # Chromium flags: before QApplication

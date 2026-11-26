@@ -20,7 +20,7 @@ import tempfile
 
 from . import target
 
-PROJECT_API = 1
+PROJECT_API = 1  # project commands; MCP needs 2 (mcp_proxy.MCP_API)
 TIMEOUT_S = 90
 EXPORT_EXT = ".watproj"
 

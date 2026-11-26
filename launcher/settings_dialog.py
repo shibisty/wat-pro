@@ -5,7 +5,9 @@ validation and a live command-line preview.
 """
 
 from PyQt6.QtCore import Qt
+from PyQt6.QtGui import QGuiApplication
 from PyQt6.QtWidgets import (
+    QPlainTextEdit,
     QSizePolicy, QDialog, QVBoxLayout, QHBoxLayout, QTabWidget, QWidget, QFormLayout, QComboBox,
     QCheckBox, QLineEdit, QLabel, QGroupBox, QScrollArea, QPushButton, QDialogButtonBox,
 )
@@ -123,6 +125,34 @@ class SettingsDialog(QDialog):
         self.preview.setObjectName("commandPreview")
         launch_layout.addWidget(self.preview)
         self.tabs.addTab(launch_tab, t("launcher_settings_launch"))
+
+        # ---- Claude (MCP): how to connect, nothing to set ----
+        from . import mcp_config
+        mcp_tab = QWidget()
+        mcp_layout = QVBoxLayout(mcp_tab)
+        intro = QLabel(t("launcher_mcp_intro"))
+        intro.setWordWrap(True)
+        mcp_layout.addWidget(intro)
+        self.mcp_texts = {}
+        for key, text in (("launcher_mcp_desktop", mcp_config.desktop_config()),
+                          ("launcher_mcp_code", mcp_config.claude_code_command())):
+            label = QLabel(t(key))
+            label.setWordWrap(True)
+            mcp_layout.addWidget(label)
+            box = QPlainTextEdit(text)
+            box.setReadOnly(True)
+            box.setMaximumHeight(130)
+            mcp_layout.addWidget(box)
+            copy = QPushButton(t("launcher_copy"))
+            copy.setAutoDefault(False)
+            copy.clicked.connect(lambda _=False, v=text: QGuiApplication.clipboard().setText(v))
+            row = QHBoxLayout()
+            row.addStretch()
+            row.addWidget(copy)
+            mcp_layout.addLayout(row)
+            self.mcp_texts[key] = box
+        mcp_layout.addStretch()
+        self.tabs.addTab(mcp_tab, t("launcher_settings_mcp"))
 
         buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Save | QDialogButtonBox.StandardButton.Cancel)
         buttons.button(QDialogButtonBox.StandardButton.Save).setText(t("launcher_save"))

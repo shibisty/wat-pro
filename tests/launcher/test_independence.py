@@ -60,10 +60,13 @@ def test_launch_option_values_match_the_program():
 
 
 def test_project_api_versions_match():
+    """The program offers everything this launcher asks for."""
+    from launcher.mcp_proxy import MCP_API
     from launcher.program_api import PROJECT_API
     from launcher.target import program_api_version
     from src.version import PROJECT_API as PROGRAM_API
-    assert PROJECT_API == PROGRAM_API == program_api_version()
+    assert program_api_version() == PROGRAM_API
+    assert PROJECT_API <= PROGRAM_API and MCP_API <= PROGRAM_API
 
 
 def test_every_language_file_and_used_key():

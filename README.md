@@ -159,10 +159,16 @@ Storage: `projects/<id>/variables.json`; the scenario keeps
 
 ## MCP for Claude
 
-`wat_mcp` (`wat_mcp.exe` next to the program, built by `wat_pro.spec`; from a
-checkout `python mcp_server.py`) is an MCP server for Claude Desktop, Claude
-Code and other MCP clients. **File → Claude (MCP)…** shows the ready config
-with the real path. Claude Code: `claude mcp add wat-pro -- "<path>\wat_mcp.exe"`.
+Claude (Claude Desktop, Claude Code, any MCP client) starts **the launcher's
+`wat_mcp.exe`** (`<root>/launcher/wat_mcp.exe`; from a checkout
+`launcher_mcp.py`). Claude keeps it running all session, so it lives with the
+launcher, not in `app/` — a running exe there would block program updates.
+It only holds the stdio session (`launcher/mcp_proxy.py`) and hands each
+request to the installed program as a short windowless process
+(`wat_pro.exe --mcp-request <file> --json-out <file>`, `PROJECT_API` 2), so
+the tools always match the installed program. The config with the real path:
+launcher **Settings → Claude (MCP)** or the program's **File → Claude (MCP)…**.
+Claude Code: `claude mcp add wat-pro -- "<root>\launcher\wat_mcp.exe"`.
 
 Tools on the project files (no window needed): `list_projects`,
 `list_scenarios`, `get_scenario`, `save_scenario`, `list_variables` (secret
@@ -177,8 +183,10 @@ socket `WATPro.MCP.<project>` (a named pipe on Windows, current user only);
 `--mcp off` turns that off. `save_scenario` makes a window showing that
 scenario reload it, so the window doesn't overwrite Claude's change.
 
-Code: `src/mcp/` — `server.py` (JSON-RPC over stdio, no Qt), `tools.py`,
-`live_protocol.py` (client, no Qt), `live_bridge.py` (the window side).
+Code: `src/mcp/` — `server.py` (JSON-RPC; `python -m src.mcp` also serves
+stdio directly from a checkout), `tools.py`, `live_protocol.py` (client, no
+Qt), `live_bridge.py` (the window side); `launcher/mcp_proxy.py` (the exe
+Claude starts).
 
 ## Browser extensions
 
