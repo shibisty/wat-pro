@@ -135,6 +135,19 @@ def set_extension_settings(scenario_id: str, extensions: dict = None, extension_
     _write(data)
 
 
+def set_variable_group(scenario_id: str, group_id=None):
+    """The scenario's variable group (data/variables_repo.py); None = the
+    project's default group."""
+    data = get_scenario(scenario_id)
+    if data is None:
+        raise KeyError(scenario_id)
+    if group_id:
+        data["variable_group"] = group_id
+    else:
+        data.pop("variable_group", None)
+    _write(data)
+
+
 def delete_scenario(scenario_id: str):
     path = _path(scenario_id)
     if os.path.exists(path):

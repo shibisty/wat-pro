@@ -40,6 +40,7 @@ import json
 from PyQt6.QtCore import QTimer
 
 from ..web.recorder_replay_js import build_recorder_run_script, RECORDER_RESULT_CHECK_JS
+from .variables import resolve_step, names_in, is_valid_name
 
 _POLL_INTERVAL_MS = 200
 _NAVIGATION_TIMEOUT_MS = 15000
@@ -52,6 +53,11 @@ class ScenarioRunner:
         self.page = page
         self.running = False
         self._steps = []
+        # {{name}} variables (core/variables.py): values of the active group,
+        # plus what "save_as" steps store during the run
+        self.variables = {}
+        self._secrets = set()
+        self._resolved = {}
         self._on_log = lambda text, level="info": None
         self._on_step_result = lambda index, success, result: None
         self._on_finished = lambda success: None
@@ -88,7 +94,7 @@ class ScenarioRunner:
 
     def run(self, steps, on_log=None, on_step_result=None, on_finished=None,
             start_message=None, on_collect=None, on_notify=None, on_paused=None,
-            on_recorder_viewport=None, resume_from=0):
+            on_recorder_viewport=None, resume_from=0, variables=None, secrets=None):
         """
         steps: [{
             "js": str, "expected": str, "collect": bool, "notify": bool,
@@ -120,6 +126,9 @@ class ScenarioRunner:
         start_message: if set, printed instead of the standard "Running scenario"
         resume_from: step index to start from (0 — from the beginning; to
             resume after a pause, pass runner.paused_at_index)
+        variables: {name: value} for {{name}} in the steps (None on resume =
+            keep the run's current ones, including saved step results)
+        secrets: names whose values must not appear in the log
         """
         if self.running:
             if on_log:
@@ -131,6 +140,11 @@ class ScenarioRunner:
             return
 
         self._steps = steps
+        if variables is not None or resume_from == 0:
+            self.variables = dict(variables or {})
+        if secrets is not None or resume_from == 0:
+            self._secrets = set(secrets or ())
+        self._resolved = {}
         self._on_log = on_log or self._on_log
         self._on_step_result = on_step_result or self._on_step_result
         self._on_finished = on_finished or self._on_finished
@@ -165,7 +179,12 @@ class ScenarioRunner:
             self._on_finished(True)
             return
 
-        step = self._steps[index]
+        missing = set()
+        step = resolve_step(self._steps[index], self.variables, missing)
+        self._resolved[index] = step
+        if missing:
+            self._on_log(f"Шаг {index + 1}: переменные не заданы — оставлены как есть: "
+                         + ", ".join(sorted(missing)), "error")
         selector = (step.get("wait_for_selector") or "").strip()
 
         if selector:
@@ -204,14 +223,25 @@ class ScenarioRunner:
 
         self.page.runJavaScript(check_js, on_check)
 
+    def _step(self, index):
+        """The step with variables substituted (as resolved when it started)."""
+        return self._resolved.get(index) or self._steps[index]
+
+    def _shown(self, index, field):
+        """A field for the log: substituted, unless that would show a secret."""
+        raw = self._steps[index].get(field, "")
+        if names_in(raw) & self._secrets:
+            return raw
+        return self._step(index).get(field, raw)
+
     def _execute_step(self, index):
-        step = self._steps[index]
+        step = self._step(index)
 
         if step.get("kind") == "recorder":
             self._execute_recorder_step(index)
             return
 
-        self._on_log(f"Шаг {index + 1}: {step['js'].strip()[:80]}")
+        self._on_log(f"Шаг {index + 1}: {self._shown(index, 'js').strip()[:80]}")
 
         # reset the flags before the step — from here on we watch whether
         # THIS step triggered page navigation (e.g. a link click)
@@ -224,7 +254,7 @@ class ScenarioRunner:
         self.page.runJavaScript(step["js"], callback)
 
     def _finish_step(self, index, result):
-        step = self._steps[index]
+        step = self._step(index)
 
         if step.get("collect"):
             try:
@@ -243,7 +273,7 @@ class ScenarioRunner:
             actual_str = "" if result is None else str(result)
             if actual_str != expected:
                 self._on_log(
-                    f"✗ Шаг {index + 1} провален. Ожидалось: {expected!r}, "
+                    f"✗ Шаг {index + 1} провален. Ожидалось: {self._shown(index, 'expected')!r}, "
                     f"получено: {actual_str!r}",
                     "error",
                 )
@@ -253,9 +283,11 @@ class ScenarioRunner:
                 self._on_finished(False)
                 return
             self._on_log(f"✓ Шаг {index + 1} успешен", "ok")
+            self._save_result(index, step, result)
             self._on_step_result(index, True, result)
         else:
             self._on_log(f"✓ Шаг {index + 1} выполнен, результат: {result}", "ok")
+            self._save_result(index, step, result)
             self._on_step_result(index, True, result)
 
         # short window to notice navigation that started not
@@ -264,13 +296,31 @@ class ScenarioRunner:
         # ahead before the page even had a chance to start loading
         QTimer.singleShot(_NAV_DETECT_GRACE_MS, lambda: self._after_step_grace(index))
 
+    def _save_result(self, index, step, result):
+        """Step option "save_as": the result becomes {{name}} for the next steps."""
+        name = (step.get("save_as") or "").strip()
+        if not name:
+            return
+        if not is_valid_name(name):
+            self._on_log(f"Шаг {index + 1}: недопустимое имя переменной «{name}»", "error")
+            return
+        if result is None:
+            value = ""
+        elif isinstance(result, (dict, list, bool)):
+            value = json.dumps(result, ensure_ascii=False)
+        else:
+            value = str(result)
+        self.variables[name] = value
+        shown = "••••" if name in self._secrets else value[:80]
+        self._on_log(f"Шаг {index + 1}: {{{{{name}}}}} = {shown}")
+
     def _execute_recorder_step(self, index):
         """
         Replays a Chrome DevTools Recorder recording stored on this step
         (see web/recorder_replay_js.py) — the whole recording runs as one
         opaque unit, not decomposed into separate steps of our own.
         """
-        step = self._steps[index]
+        step = self._step(index)
         title = step.get("recorder_title") or "Recorder"
         recorder_steps = step.get("recorder_steps", [])
         self._on_log(f"Шаг {index + 1}: воспроизвожу запись «{title}» ({len(recorder_steps)} действий)")

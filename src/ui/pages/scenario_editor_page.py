@@ -33,6 +33,7 @@ from ..mixins.scenario_mixin import ScenarioMixin
 from ..mixins.capture_mixin import CaptureMixin, MULTIMEDIA_AVAILABLE
 from ..mixins.fullscreen_mixin import FullscreenMixin
 from ..mixins.extensions_mixin import ExtensionsMixin
+from ..mixins.variables_mixin import VariablesMixin
 
 
 class ScenarioEditorPage(
@@ -43,6 +44,7 @@ class ScenarioEditorPage(
     CaptureMixin,
     FullscreenMixin,
     ExtensionsMixin,
+    VariablesMixin,
     QWidget,
 ):
     def __init__(self, app):
@@ -109,6 +111,9 @@ class ScenarioEditorPage(
         self.delete_scen_btn.setProperty("class", "circleBtn")
         self.delete_scen_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.delete_scen_btn.clicked.connect(self.delete_scenario)
+
+        # placed by shell.py in the top bar too, after the scenario buttons
+        self._build_variables_combo()
 
         # ---- content: an embedded QMainWindow with docks — this way
         # panels get a proper minimum size when dragged, a "close"
@@ -658,6 +663,7 @@ class ScenarioEditorPage(
             self.record_video_btn.setToolTip(t("tooltip_multimedia_unavailable"))
         self.record_audio_checkbox.setToolTip(t("tooltip_record_audio"))
         self._refresh_extension_buttons()
+        self.refresh_variables_combo()
 
         self.device_preset_combo.setItemText(0, t("device_preset_placeholder"))
         self.device_zoom_label.setText(t("device_label_zoom"))

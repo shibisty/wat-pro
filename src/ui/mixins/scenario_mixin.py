@@ -51,6 +51,29 @@ class ScenarioMixin:
         for row in scenarios_repo.list_scenarios():
             self.scenario_combo.addItem(row["name"], row["id"])
         self.scenario_combo.blockSignals(False)
+        if hasattr(self, "refresh_variables_combo"):
+            self.refresh_variables_combo()
+
+    # ---------------- variables ----------------
+
+    def _active_variables(self):
+        """(group, {name: value}, secret names) for the current scenario:
+        --env, else the scenario's group, else the project default."""
+        from ...core import project_context
+        from ...core.runtime_options import OPTIONS
+        from ...data import variables_repo
+        pid = project_context.current_id()
+        scenario = scenarios_repo.get_scenario(self.current_scenario_id) if getattr(
+            self, "current_scenario_id", None) else None
+        group = variables_repo.active_group(pid, scenario, OPTIONS.env)
+        return group, variables_repo.values_of(group), variables_repo.secret_names(group)
+
+    def substitute_variables(self, text):
+        from ...core.variables import substitute
+        if not text or "{{" not in text:
+            return text
+        _group, values, _secrets = self._active_variables()
+        return substitute(text, values)
 
     def _project_extensions(self):
         from ...core import project_context
@@ -144,6 +167,8 @@ class ScenarioMixin:
             self._set_manual_zoom_from_text(f"{data.get('zoom_percent', 100)}%")
 
         self.address_edit.setText(data.get("url", ""))
+        if hasattr(self, "refresh_variables_combo"):
+            self.refresh_variables_combo()
         if data.get("url"):
             self.navigate()
         self.log(f"Загружен сценарий: {self.current_scenario_name}")
@@ -570,7 +595,17 @@ class ScenarioMixin:
         self.log("=== Новая сессия: очищаю куки/кэш/localStorage перед запуском ===")
         ext_session = self._start_fresh_session()
 
-        url = self.address_edit.text().strip()
+        group, values, secrets = self._active_variables()
+        self._run_variables = (group, values, secrets)
+        from ...core.runtime_options import OPTIONS
+        groups = self._variable_groups() if hasattr(self, "_variable_groups") else None
+        if OPTIONS.env and groups is not None:
+            from ...data import variables_repo
+            if variables_repo.find_group(groups, OPTIONS.env) is None:
+                self.log(self.t("vars_log_env_missing").format(name=OPTIONS.env), "error")
+        if group is not None:
+            self.log(self.t("vars_log_group").format(name=group["name"], count=len(values)))
+        url = self.substitute_variables(self.address_edit.text().strip())
 
         def start_after_load(ok=True):
             try:
@@ -670,6 +705,8 @@ class ScenarioMixin:
             on_recorder_viewport=on_recorder_viewport,
             start_message=start_msg,
             resume_from=resume_from,
+            variables=getattr(self, "_run_variables", (None, {}, set()))[1] if resume_from == 0 else None,
+            secrets=getattr(self, "_run_variables", (None, {}, set()))[2] if resume_from == 0 else None,
         )
         self._update_run_controls()
         

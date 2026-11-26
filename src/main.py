@@ -61,7 +61,7 @@ def run_gui(opts):
     sys.exit(app.exec())
 
 
-def run_headless(scenario_id: str, project_id: str = None):
+def run_headless(scenario_id: str, project_id: str = None, opts_env: str = None):
     """
     Opens the scenario's URL, runs its steps through the same
     ScenarioRunner as the interactive editor, writes collect results to
@@ -179,19 +179,34 @@ def run_headless(scenario_id: str, project_id: str = None):
         runner = ScenarioRunner(view.page())
         runner.run(
             scenario["steps"],
+            variables=var_values,
+            secrets=variables_repo.secret_names(var_group),
             on_log=log,
             on_collect=on_collect,
             on_finished=finish,
             start_message=f"=== Headless-прогон сценария '{scenario['name']}' ===",
         )
 
-    url = (scenario.get("url") or "").strip()
+    # {{name}} variables: --env (the scheduler / launcher), else the scenario's
+    # group, else the project's default group
+    from .data import variables_repo
+    from .core.variables import substitute
+    env_missing = bool(opts_env) and variables_repo.find_group(variables_repo.load(project_id), opts_env) is None
+    var_group, var_values = variables_repo.resolve(project_id, scenario, None if env_missing else opts_env)
+    if env_missing:
+        log(f"Группа переменных «{opts_env}» не найдена", "error")
+    elif var_group is not None:
+        log(f"Переменные: группа «{var_group['name']}» ({len(var_values)})")
+    url = substitute((scenario.get("url") or "").strip(), var_values)
 
     def open_start_page(loaded=(), errors=()):
         for entry, _info in loaded:
             log(f"Extension on: {entry['name']}")
         for entry, message in errors:
             log(f"Extension failed: {entry['name'] if entry else '?'}: {message}", "error")
+        if env_missing:
+            finish(False)  # a scheduled run against the wrong environment is worse than none
+            return
         if not url:
             log("У сценария не задан URL — нечего открывать", "error")
             finish(False)
@@ -218,7 +233,7 @@ def main(argv=None):
     runtime_options.apply_environment(opts)  # Chromium flags: before QApplication
 
     if opts.run_scenario is not None:
-        run_headless(opts.run_scenario, opts.project)
+        run_headless(opts.run_scenario, opts.project, opts.env)
     else:
         run_gui(opts)
 

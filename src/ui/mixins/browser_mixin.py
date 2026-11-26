@@ -38,6 +38,8 @@ class BrowserMixin:
 
     def navigate(self):
         url = self.address_edit.text().strip()
+        if hasattr(self, "substitute_variables"):
+            url = self.substitute_variables(url)  # {{base_url}}/login
         if not url:
             return
         if not url.startswith(("http://", "https://")):

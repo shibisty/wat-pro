@@ -103,14 +103,25 @@ class StepDialog(QDialog):
         snippet_row.addWidget(insert_randomizer_btn)
         layout.addLayout(snippet_row)
 
+        self._original = dict(step)  # fields this dialog doesn't edit survive (recorder steps etc.)
         self.js_edit = QTextEdit()
         self.js_edit.setPlainText(step.get("js", ""))
+        self.js_edit.setToolTip(tr("tooltip_step_variables"))
         layout.addWidget(self.js_edit)
 
         layout.addWidget(QLabel(tr("label_expected_result")))
         self.expected_edit = QLineEdit()
         self.expected_edit.setText(step.get("expected", ""))
         layout.addWidget(self.expected_edit)
+
+        save_row = QHBoxLayout()
+        save_row.addWidget(QLabel(tr("label_save_as_variable")))
+        self.save_as_edit = QLineEdit()
+        self.save_as_edit.setText(step.get("save_as", ""))
+        self.save_as_edit.setPlaceholderText(tr("placeholder_save_as_variable"))
+        self.save_as_edit.setToolTip(tr("tooltip_save_as_variable"))
+        save_row.addWidget(self.save_as_edit, stretch=1)
+        layout.addLayout(save_row)
 
         self.collect_check = QCheckBox(tr("chk_collect_result"))
         self.collect_check.setChecked(bool(step.get("collect", False)))
@@ -174,7 +185,15 @@ class StepDialog(QDialog):
         layout.addLayout(btn_row)
 
     def get_data(self) -> dict:
+        data = dict(self._original)
+        data.update(self._fields())
+        if not data.get("save_as"):
+            data.pop("save_as", None)
+        return data
+
+    def _fields(self) -> dict:
         return {
+            "save_as": self.save_as_edit.text().strip(),
             "js": self.js_edit.toPlainText(),
             "expected": self.expected_edit.text(),
             "collect": self.collect_check.isChecked(),

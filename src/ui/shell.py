@@ -177,6 +177,8 @@ class AppShell(QMainWindow):
         top_layout.addWidget(editor.scenario_combo)
         top_layout.addWidget(editor.edit_scen_btn)
         top_layout.addWidget(editor.delete_scen_btn)
+        # the scenario's variable group, next to the scenario it belongs to
+        top_layout.addWidget(editor.variables_combo)
 
         top_layout.addStretch()
 
@@ -211,6 +213,8 @@ class AppShell(QMainWindow):
         self.project_settings_action.triggered.connect(self.edit_project_settings)
         self.export_project_action = self.file_menu.addAction("")
         self.export_project_action.triggered.connect(self.export_current_project)
+        self.variables_action = self.file_menu.addAction("")
+        self.variables_action.triggered.connect(lambda: self.pages["scenario_editor"].open_variables_dialog())
         self.extensions_action = self.file_menu.addAction("")
         self.extensions_action.triggered.connect(lambda: self.pages["scenario_editor"].open_extensions_dialog())
         self.file_menu.addSeparator()
@@ -344,6 +348,7 @@ class AppShell(QMainWindow):
         self.project_settings_action.setText(t("menu_project_settings"))
         self.export_project_action.setText(t("menu_export_project"))
         self.extensions_action.setText(t("menu_extensions"))
+        self.variables_action.setText(t("menu_variables"))
         self.project_label.setToolTip(t("tooltip_current_project"))
         self._update_window_title()
         self.exit_action.setText(t("menu_exit"))

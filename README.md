@@ -133,6 +133,30 @@ optional: offline or with a broken update the installed version starts.
   rollback on failure), reuses unchanged files instead of downloading them,
   and postpones the install while the program is running.
 
+## Variables
+
+Postman-style string variables per project: **File → Variables…** holds
+groups (Staging, Production, …), each a list of `name = value` (on/off,
+secret). In a step's JS, expected result, wait selector, a Chrome Recorder
+step and the start URL:
+
+- `{{name}}` — the value as is: `location.href = '{{base_url}}/login'`
+- `{{json:name}}` — a quoted JS string, safe for any value: `input.value = {{json:password}}`
+
+A step can **save its result into a variable** ("Save result to
+variable") for the following steps of the same run.
+
+Which group a run uses: `--env <group>` (launcher option / scheduled task),
+else the scenario's choice (the `{{ }}` switch next to the scenario in the
+top bar), else the project's default group ★. A headless run with an unknown
+`--env` fails instead of testing the wrong environment. Unknown names are
+left as they are and reported in the log; secret values never reach the
+log. Groups import from / export to Postman environment files.
+
+Storage: `projects/<id>/variables.json`; the scenario keeps
+`"variable_group"`. Code: `src/core/variables.py`, `src/data/variables_repo.py`,
+`src/widgets/variables_dialog.py`.
+
 ## Browser extensions
 
 Chrome extensions (Manifest V3 only — a Qt WebEngine limit) belong to a
