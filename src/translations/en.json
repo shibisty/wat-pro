@@ -445,5 +445,12 @@
   "placeholder_save_as_variable": "name — then {{name}} in the next steps",
   "tooltip_save_as_variable": "The step's result becomes a variable for the following steps of this run (not saved in the group)",
   "tooltip_step_variables": "{{name}} — value of a variable from the active group; {{json:name}} — the same as a quoted JS string",
-  "vars_log_env_missing": "Variable group \"{name}\" (--env) not found — using the scenario's / default group"
+  "vars_log_env_missing": "Variable group \"{name}\" (--env) not found — using the scenario's / default group",
+  "menu_mcp": "Claude (MCP)…",
+  "dialog_mcp_title": "Connect Claude to WAT Pro",
+  "mcp_intro": "WAT Pro has an MCP server (wat_mcp) for Claude Desktop, Claude Code and other MCP clients. Claude can then list projects and scenarios, read and write steps, read variables and collected data, run scenarios headless — and, in a window that is open (like this one), open pages, run JavaScript in them, look at the HTML and screenshots and play scenarios. Your MCP client asks you before each tool call (depending on its settings).",
+  "mcp_live_off": "This window was started with --mcp off: Claude can work with the project files, but not with this window.",
+  "mcp_desktop_label": "Claude Desktop — add to claude_desktop_config.json (Settings → Developer → Edit Config), then restart Claude:",
+  "mcp_code_label": "Claude Code — run once in a terminal:",
+  "btn_copy": "Copy"
 }

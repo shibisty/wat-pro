@@ -57,6 +57,10 @@ def run_gui(opts):
     instance.activationRequested.connect(lambda: bring_to_front(win))
     from .core.single_instance import announce_program_running
     running_marker = announce_program_running(app)  # noqa: F841 — keeps the launcher from updating app/
+    if opts.mcp != "off":  # Claude (wat_mcp) can reach this window — see src/mcp/
+        from .mcp.live_bridge import LiveBridge
+        win.mcp_bridge = LiveBridge(win, win.project_id, app)
+        win.mcp_bridge.listen()
     win.show_with_options()
     sys.exit(app.exec())
 

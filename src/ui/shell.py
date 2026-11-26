@@ -215,6 +215,8 @@ class AppShell(QMainWindow):
         self.export_project_action.triggered.connect(self.export_current_project)
         self.variables_action = self.file_menu.addAction("")
         self.variables_action.triggered.connect(lambda: self.pages["scenario_editor"].open_variables_dialog())
+        self.mcp_action = self.file_menu.addAction("")
+        self.mcp_action.triggered.connect(self.open_mcp_dialog)
         self.extensions_action = self.file_menu.addAction("")
         self.extensions_action.triggered.connect(lambda: self.pages["scenario_editor"].open_extensions_dialog())
         self.file_menu.addSeparator()
@@ -349,6 +351,7 @@ class AppShell(QMainWindow):
         self.export_project_action.setText(t("menu_export_project"))
         self.extensions_action.setText(t("menu_extensions"))
         self.variables_action.setText(t("menu_variables"))
+        self.mcp_action.setText(t("menu_mcp"))
         self.project_label.setToolTip(t("tooltip_current_project"))
         self._update_window_title()
         self.exit_action.setText(t("menu_exit"))
@@ -356,6 +359,12 @@ class AppShell(QMainWindow):
         self.browser_fullscreen_action.setText(t("menu_browser_fullscreen") + "\tF11")
         self.languages_menu.setTitle(t("menu_languages"))
         
+    def open_mcp_dialog(self):
+        from ..widgets.mcp_dialog import McpDialog
+        dlg = McpDialog(self.t, live_enabled=self.options.mcp != "off", parent=self)
+        dlg.exec()
+        return dlg
+
     # ---------------- Project ----------------
     def project(self) -> dict:
         return projects_repo.get_project(self.project_id) or {"id": self.project_id, "name": "?"}

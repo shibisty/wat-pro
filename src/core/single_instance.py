@@ -53,6 +53,8 @@ class SingleInstance(QObject):
         while self.server.hasPendingConnections():
             conn = self.server.nextPendingConnection()
             conn.readyRead.connect(lambda c=conn: self._on_ready(c))
+            if conn.bytesAvailable():  # arrived with the connection: no readyRead for it
+                self._on_ready(conn)
 
     def _on_ready(self, conn):
         if b"activate" in bytes(conn.readAll()):

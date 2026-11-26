@@ -157,6 +157,29 @@ Storage: `projects/<id>/variables.json`; the scenario keeps
 `"variable_group"`. Code: `src/core/variables.py`, `src/data/variables_repo.py`,
 `src/widgets/variables_dialog.py`.
 
+## MCP for Claude
+
+`wat_mcp` (`wat_mcp.exe` next to the program, built by `wat_pro.spec`; from a
+checkout `python mcp_server.py`) is an MCP server for Claude Desktop, Claude
+Code and other MCP clients. **File → Claude (MCP)…** shows the ready config
+with the real path. Claude Code: `claude mcp add wat-pro -- "<path>\wat_mcp.exe"`.
+
+Tools on the project files (no window needed): `list_projects`,
+`list_scenarios`, `get_scenario`, `save_scenario`, `list_variables` (secret
+values hidden), `get_collected_data`, `run_scenario` (headless, waits, returns
+the log and the new collected rows).
+
+Tools in an open window (`live_*`): `live_windows`, `live_status`,
+`live_navigate`, `live_run_js` (no confirmation from WAT Pro; `await_promise`
+waits for a Promise), `live_get_html`, `live_screenshot`, `live_get_log`,
+`live_open_scenario`, `live_play_scenario`. Each window listens on a local
+socket `WATPro.MCP.<project>` (a named pipe on Windows, current user only);
+`--mcp off` turns that off. `save_scenario` makes a window showing that
+scenario reload it, so the window doesn't overwrite Claude's change.
+
+Code: `src/mcp/` — `server.py` (JSON-RPC over stdio, no Qt), `tools.py`,
+`live_protocol.py` (client, no Qt), `live_bridge.py` (the window side).
+
 ## Browser extensions
 
 Chrome extensions (Manifest V3 only — a Qt WebEngine limit) belong to a

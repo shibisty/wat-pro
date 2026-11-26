@@ -683,6 +683,11 @@ class ScenarioMixin:
             self._update_run_controls()
 
         def on_finished(success):
+            for listener in list(getattr(self, "run_finished_listeners", [])):
+                try:
+                    listener(success)  # e.g. the MCP live bridge waiting for a run
+                except Exception:
+                    pass
             self._cleanup_session()
             self.log("=== Сессия очищена после завершения сценария ===")
             self._update_run_controls()
