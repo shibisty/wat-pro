@@ -203,8 +203,12 @@ class ScenarioEditorPage(
         self.import_recorder_btn.setProperty("class", "circleBtn")
         self.import_recorder_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.import_recorder_btn.clicked.connect(self.import_recorder_file)
+        self.add_viewport_btn = QPushButton("📱")
+        self.add_viewport_btn.setProperty("class", "circleBtn")
+        self.add_viewport_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.add_viewport_btn.clicked.connect(self.add_viewport_step)
         for b in (self.add_step_btn, self.edit_step_btn, self.delete_step_btn,
-                  self.move_up_btn, self.move_down_btn, self.import_recorder_btn):
+                  self.move_up_btn, self.move_down_btn, self.import_recorder_btn, self.add_viewport_btn):
             step_btn_row.addWidget(b)
         scenario_layout.addLayout(step_btn_row)
 
@@ -639,6 +643,7 @@ class ScenarioEditorPage(
         self.edit_step_btn.setToolTip(t("tooltip_edit_step"))
         self.delete_step_btn.setToolTip(t("tooltip_delete_step"))
         self.import_recorder_btn.setToolTip(t("tooltip_import_recorder"))
+        self.add_viewport_btn.setToolTip(t("tooltip_add_viewport_step"))
         self.move_up_btn.setToolTip(t("tooltip_move_up"))
         self.move_down_btn.setToolTip(t("tooltip_move_down"))
         self.play_btn.setText("▶  " + t("btn_play"))

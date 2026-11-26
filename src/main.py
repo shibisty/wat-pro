@@ -176,13 +176,26 @@ def run_headless(scenario_id: str, project_id: str = None, opts_env: str = None)
             save_and_exit()
 
     def on_load_finished(ok):
+        # only the START page starts the run: later loads (a link a step
+        # clicks, a reload after switching to mobile) belong to the run
+        try:
+            view.page().loadFinished.disconnect(on_load_finished)
+        except (TypeError, RuntimeError):
+            pass
         if not ok:
             log("Не удалось загрузить страницу", "error")
             finish(False)
             return
         runner = ScenarioRunner(view.page())
+
+        def on_viewport(spec):
+            from .web.emulation import apply_profile
+            view.setFixedSize(spec["width"], spec["height"])
+            apply_profile(profile, spec["mobile"], spec["user_agent"])
+
         runner.run(
             scenario["steps"],
+            on_viewport=on_viewport,
             variables=var_values,
             secrets=variables_repo.secret_names(var_group),
             on_log=log,

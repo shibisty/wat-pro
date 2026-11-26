@@ -133,6 +133,19 @@ optional: offline or with a broken update the installed version starts.
   rollback on failure), reuses unchanged files instead of downloading them,
   and postpones the install while the program is running.
 
+## Mobile and desktop in one scenario
+
+The 📱 button next to the step buttons adds a **view switch** step
+(`"kind": "viewport"`): a device (small phone … iPhone 15 … tablet, laptop,
+desktop) or a custom size, mobile or not, an optional User-Agent, reload or
+not. From that step on the page has that viewport; *mobile* also gives a
+phone User-Agent and touch as pages detect it (`navigator.maxTouchPoints`,
+`ontouchstart`, `(pointer: coarse)`, `(hover: none)`). With *reload* (the
+default) the page is loaded again, since most sites pick their layout on
+load. So one scenario can go: checks as a phone → switch → the same checks
+as a desktop. Works in the window, headless runs and through MCP.
+Code: `src/web/emulation.py`, `ScenarioRunner._execute_viewport_step`.
+
 ## Variables
 
 Postman-style string variables per project: **File → Variables…** holds

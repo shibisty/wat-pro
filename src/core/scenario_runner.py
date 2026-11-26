@@ -65,6 +65,9 @@ class ScenarioRunner:
         self._on_notify = lambda index, step, result: None
         self._on_paused = lambda index: None
         self._on_recorder_viewport = lambda width, height: None
+        # "kind": "viewport" steps: on_viewport(step) resizes the browser and
+        # sets mobile/desktop (web/emulation.py) — the runner owns no widgets
+        self._on_viewport = None
 
         # Pause: requested via request_pause(), actually applied in
         # _continue_after_step() — the single "junction point" between
@@ -94,7 +97,7 @@ class ScenarioRunner:
 
     def run(self, steps, on_log=None, on_step_result=None, on_finished=None,
             start_message=None, on_collect=None, on_notify=None, on_paused=None,
-            on_recorder_viewport=None, resume_from=0, variables=None, secrets=None):
+            on_recorder_viewport=None, resume_from=0, variables=None, secrets=None, on_viewport=None):
         """
         steps: [{
             "js": str, "expected": str, "collect": bool, "notify": bool,
@@ -152,6 +155,7 @@ class ScenarioRunner:
         self._on_notify = on_notify or self._on_notify
         self._on_paused = on_paused or self._on_paused
         self._on_recorder_viewport = on_recorder_viewport or self._on_recorder_viewport
+        self._on_viewport = on_viewport or self._on_viewport
 
         self.running = True
         self._pause_requested = False
@@ -240,6 +244,9 @@ class ScenarioRunner:
         if step.get("kind") == "recorder":
             self._execute_recorder_step(index)
             return
+        if step.get("kind") == "viewport":
+            self._execute_viewport_step(index)
+            return
 
         self._on_log(f"Шаг {index + 1}: {self._shown(index, 'js').strip()[:80]}")
 
@@ -313,6 +320,65 @@ class ScenarioRunner:
         self.variables[name] = value
         shown = "••••" if name in self._secrets else value[:80]
         self._on_log(f"Шаг {index + 1}: {{{{{name}}}}} = {shown}")
+
+    def _execute_viewport_step(self, index):
+        """Mobile/desktop switch: resize + UA + touch (via on_viewport), then
+        either reload the page and wait for it, or wait until the page sees
+        the new window size."""
+        from ..web.emulation import normalize, describe
+        spec = normalize(self._step(index))
+        self._on_log(f"Шаг {index + 1}: вид {describe(spec)}"
+                     + (" (мобильный)" if spec["mobile"] else " (десктоп)"))
+        if self._on_viewport is None:
+            self._on_log(f"Шаг {index + 1}: переключение вида здесь недоступно", "error")
+            self._finish_viewport(index, spec, False)
+            return
+        try:
+            self._on_viewport(spec)
+        except Exception as e:
+            self._on_log(f"Шаг {index + 1}: не удалось переключить вид: {e}", "error")
+            self._finish_viewport(index, spec, False)
+            return
+        self._wait_for_size(index, spec, 0)
+
+    def _wait_for_size(self, index, spec, elapsed_ms):
+        if not self.running:
+            return
+
+        def got(size):
+            if not self.running:
+                return
+            ok = isinstance(size, list) and size[:2] == [spec["width"], spec["height"]]
+            if ok or elapsed_ms >= 3000:
+                if not ok:
+                    self._on_log(f"Шаг {index + 1}: страница видит размер {size}, "
+                                 f"ожидался {spec['width']}×{spec['height']}", "error")
+                if spec["reload"]:
+                    self._nav_started = False
+                    self._nav_finished = False
+                    self.page.triggerAction(self.page.WebAction.Reload)
+                    # the reload is a navigation: _after_step_grace waits for it
+                    self._finish_viewport(index, spec, True, navigation=True)
+                else:
+                    self._finish_viewport(index, spec, True)
+                return
+            QTimer.singleShot(_POLL_INTERVAL_MS // 2,
+                              lambda: self._wait_for_size(index, spec, elapsed_ms + _POLL_INTERVAL_MS // 2))
+        self.page.runJavaScript("[innerWidth, innerHeight]", got)
+
+    def _finish_viewport(self, index, spec, ok, navigation=False):
+        result = f"{spec['width']}x{spec['height']} {'mobile' if spec['mobile'] else 'desktop'}"
+        if not ok:
+            self._on_step_result(index, False, result)
+            self.running = False
+            self._on_log(f"=== Сценарий остановлен на шаге {index + 1} ===", "error")
+            self._on_finished(False)
+            return
+        self._on_log(f"✓ Шаг {index + 1}: вид {result}", "ok")
+        self._on_step_result(index, True, result)
+        if navigation:
+            self._nav_started = True  # the reload just started: wait for it
+        QTimer.singleShot(_NAV_DETECT_GRACE_MS, lambda: self._after_step_grace(index))
 
     def _execute_recorder_step(self, index):
         """

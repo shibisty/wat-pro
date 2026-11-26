@@ -108,3 +108,12 @@ def test_stdio_process_speaks_mcp_and_has_no_qt(tmp_path):
     assert [m["id"] for m in lines] == [1, 2, 3], proc.stdout + proc.stderr
     assert json.loads(lines[1]["result"]["content"][0]["text"]) == []
     assert "NOQT" in proc.stderr  # the MCP server stays small: no Qt
+
+
+def test_save_scenario_accepts_viewport_steps(db, project):
+    err, made = call("save_scenario", project_id=project, name="Views", steps=[
+        {"kind": "viewport", "preset": "iphone_15"}, {"js": "innerWidth", "expected": "393"},
+        {"kind": "viewport", "width": 1366, "height": 768, "mobile": False}])
+    assert not err and len(scenarios_repo.get_scenario(made["scenario_id"])["steps"]) == 3
+    err, msg = call("save_scenario", project_id=project, name="Bad", steps=[{"kind": "viewport"}])
+    assert err and "preset" in msg

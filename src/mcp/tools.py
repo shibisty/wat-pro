@@ -135,6 +135,13 @@ def _check_steps(steps):
     for i, st in enumerate(steps):
         if not isinstance(st, dict):
             raise ToolError(f"step {i + 1} is not an object")
+        if st.get("kind") == "viewport":
+            from ..web.emulation import PRESETS
+            if st.get("preset") not in PRESETS and not (isinstance(st.get("width"), int)
+                                                        and isinstance(st.get("height"), int)):
+                raise ToolError(f"step {i + 1}: a viewport step needs \"preset\" ({', '.join(PRESETS)}) "
+                                "or integer \"width\" and \"height\"")
+            continue
         if st.get("kind") != "recorder" and not isinstance(st.get("js"), str):
             raise ToolError(f"step {i + 1}: \"js\" (string) is required")
         for key in ("expected", "wait_for_selector", "save_as"):
@@ -304,7 +311,19 @@ PID_LIVE = {"type": "string", "description": "Project id of the window; optional
 SID = {"type": "string", "description": "Scenario id (list_scenarios)"}
 STEP = {
     "type": "object",
+    "description": "A JavaScript step ({js, ...}) or a view switch "
+                   "({kind: \"viewport\", preset | width+height, mobile, user_agent, reload}) "
+                   "to test mobile and desktop in one scenario",
     "properties": {
+        "kind": {"type": "string", "enum": ["viewport"],
+                 "description": "\"viewport\": switch the view (phone/desktop) from this step on"},
+        "preset": {"type": "string", "description": "viewport: mobile_s, mobile_m, mobile_l, iphone_15, tablet, "
+                                                    "laptop, desktop"},
+        "width": {"type": "integer"},
+        "height": {"type": "integer"},
+        "mobile": {"type": "boolean", "description": "viewport: touch + mobile User-Agent"},
+        "user_agent": {"type": "string"},
+        "reload": {"type": "boolean", "description": "viewport: reload the page after switching (default true)"},
         "js": {"type": "string", "description": "JavaScript run in the page; its last expression is the result"},
         "expected": {"type": "string", "description": "If set, the result (as a string) must equal it or the run stops"},
         "collect": {"type": "boolean", "description": "Store the result in the project's collected data"},
@@ -315,7 +334,6 @@ STEP = {
         "delay_ms": {"type": "integer", "description": "Pause after the step"},
         "notify": {"type": "boolean"},
     },
-    "required": ["js"],
 }
 
 TOOLS = [

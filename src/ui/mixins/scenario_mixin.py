@@ -309,6 +309,10 @@ class ScenarioMixin:
                 title = step.get("recorder_title") or "Recorder"
                 count = len(step.get("recorder_steps", []))
                 preview = f"🎬 {title} ({count} {self.t('recorder_actions_suffix')})"
+            elif step.get("kind") == "viewport":
+                from ...web.emulation import describe, normalize
+                spec = normalize(step)
+                preview = f"{describe(step)}  {self.t('view_mobile' if spec['mobile'] else 'view_desktop')}"
             else:
                 preview = step["js"].strip().replace("\n", " ")[:60]
             marks = ""
@@ -411,6 +415,24 @@ class ScenarioMixin:
                 self._refresh_steps_list()
                 self._autosave()
 
+    def add_viewport_step(self):
+        """A "switch to mobile / desktop" step, inserted after the selected one."""
+        from ...widgets.viewport_dialog import ViewportStepDialog
+        if not getattr(self, "current_scenario_name", None):
+            self.log(self.t("log_select_scenario_first"), "error")
+            return None
+        dlg = ViewportStepDialog({}, tr=self.t, parent=self)
+        if dlg.exec() != QDialog.DialogCode.Accepted:
+            return None
+        self._push_undo()
+        row = self.steps_list.currentRow()
+        at = row + 1 if row >= 0 else len(self.steps)
+        self.steps.insert(at, dlg.get_data())
+        self._refresh_steps_list()
+        self.steps_list.setCurrentRow(at)
+        self._autosave()
+        return at
+
     def edit_step(self):
         row = self.steps_list.currentRow()
         if row < 0:
@@ -418,6 +440,15 @@ class ScenarioMixin:
         step = self.steps[row]
         if step.get("kind") == "recorder":
             self._edit_recorder_step(row, step)
+            return
+        if step.get("kind") == "viewport":
+            from ...widgets.viewport_dialog import ViewportStepDialog
+            vdlg = ViewportStepDialog(step, tr=self.t, parent=self)
+            if vdlg.exec() == QDialog.DialogCode.Accepted:
+                self._push_undo()
+                self.steps[row] = vdlg.get_data()
+                self._refresh_steps_list()
+                self._autosave()
             return
         dlg = StepDialog(step, tr=self.t, parent=self)
         if dlg.exec() == QDialog.DialogCode.Accepted:
@@ -592,6 +623,12 @@ class ScenarioMixin:
             self.log("Нет шагов для выполнения", "error")
             return
 
+        saved = scenarios_repo.get_scenario(self.current_scenario_id) if getattr(
+            self, "current_scenario_id", None) else None
+        if saved and any(st.get("kind") == "viewport" for st in self.steps):
+            # a previous run may have ended on a phone size: start from the scenario's own
+            self.width_spin.setValue(int(saved.get("width") or self.width_spin.value()))
+            self.height_spin.setValue(int(saved.get("height") or self.height_spin.value()))
         self.log("=== Новая сессия: очищаю куки/кэш/localStorage перед запуском ===")
         ext_session = self._start_fresh_session()
 
@@ -692,6 +729,13 @@ class ScenarioMixin:
             self.log("=== Сессия очищена после завершения сценария ===")
             self._update_run_controls()
 
+        def on_viewport(spec):
+            from ...web.emulation import apply_profile
+            self.width_spin.setValue(spec["width"])   # -> on_device_size_changed resizes the browser
+            self.height_spin.setValue(spec["height"])
+            profile = getattr(self, "_session_profile", None) or self.web_view.page().profile()
+            apply_profile(profile, spec["mobile"], spec["user_agent"])
+
         def on_recorder_viewport(width, height):
             if width:
                 self.width_spin.setValue(width)
@@ -708,6 +752,7 @@ class ScenarioMixin:
             on_finished=on_finished,
             on_paused=on_paused,
             on_recorder_viewport=on_recorder_viewport,
+            on_viewport=on_viewport,
             start_message=start_msg,
             resume_from=resume_from,
             variables=getattr(self, "_run_variables", (None, {}, set()))[1] if resume_from == 0 else None,
