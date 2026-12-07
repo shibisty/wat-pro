@@ -61,6 +61,7 @@ SUPPORTED_LANGUAGES = {
     "sn": "chiShona",
     "mg": "Malagasy",
     "om": "Afaan Oromoo",
+    "ne": "नेपाली",
 }
 RTL_LANGUAGES = {"ar", "ur", "fa", "ps"}
 
@@ -114,6 +115,7 @@ ACCEPT_LANGUAGE_MAP = {
     "sn": "sn-ZW,sn;q=0.9,en;q=0.8",
     "mg": "mg-MG,mg;q=0.9,en;q=0.8",
     "om": "om-ET,om;q=0.9,en;q=0.8",
+    "ne": "ne-NP,ne;q=0.9,en;q=0.8",
 }
 
 # The BCP47 tag the page will see via navigator.language/languages
@@ -141,6 +143,7 @@ NAVIGATOR_LOCALE_MAP = {
     "sn": "sn-ZW",
     "mg": "mg-MG",
     "om": "om-ET",
+    "ne": "ne-NP",
 }
 
 
