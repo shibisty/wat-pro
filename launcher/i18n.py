@@ -43,6 +43,7 @@ LANGUAGES = {
     "as": "অসমীয়া",
     "si": "සිංහල",
     "my": "မြန်မာ",
+    "am": "አማርኛ",
 }
 RTL_LANGUAGES = {"ar", "ur", "fa", "ps"}
 
