@@ -1,0 +1,14 @@
+[run]
+source = src, tools, launcher
+# the headless tests run the program in a subprocess — measure it too
+patch = subprocess
+parallel = True
+omit =
+    tests/*
+    # legacy single-window UI and its mixin: not imported anywhere since
+    # AppShell replaced it (candidates for deletion)
+    src/ui/main_window.py
+    src/ui/mixins/theme_lang_mixin.py
+
+[report]
+show_missing = True
