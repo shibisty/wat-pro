@@ -27,6 +27,7 @@ LANGUAGES = {
     "be": "Беларуская",
     "az": "Azərbaycan",
     "uz": "Oʻzbek",
+    "ms": "Bahasa Melayu",
 }
 RTL_LANGUAGES = {"ar", "ur", "fa", "ps"}
 
