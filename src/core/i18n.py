@@ -69,8 +69,9 @@ SUPPORTED_LANGUAGES = {
     "si": "සිංහල",
     "my": "မြန်မာ",
     "am": "አማርኛ",
+    "sd": "سنڌي",
 }
-RTL_LANGUAGES = {"ar", "ur", "fa", "ps"}
+RTL_LANGUAGES = {"ar", "ur", "fa", "ps", "sd"}
 
 # The Accept-Language header that actually goes out in HTTP requests to the site
 ACCEPT_LANGUAGE_MAP = {
@@ -130,6 +131,7 @@ ACCEPT_LANGUAGE_MAP = {
     "si": "si-LK,si;q=0.9,en;q=0.8",
     "my": "my-MM,my;q=0.9,en;q=0.8",
     "am": "am-ET,am;q=0.9,en;q=0.8",
+    "sd": "sd-PK,sd;q=0.9,en;q=0.8",
 }
 
 # The BCP47 tag the page will see via navigator.language/languages
@@ -165,6 +167,7 @@ NAVIGATOR_LOCALE_MAP = {
     "si": "si-LK",
     "my": "my-MM",
     "am": "am-ET",
+    "sd": "sd-PK",
 }
 
 

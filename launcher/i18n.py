@@ -44,8 +44,9 @@ LANGUAGES = {
     "si": "සිංහල",
     "my": "မြန်မာ",
     "am": "አማርኛ",
+    "sd": "سنڌي",
 }
-RTL_LANGUAGES = {"ar", "ur", "fa", "ps"}
+RTL_LANGUAGES = {"ar", "ur", "fa", "ps", "sd"}
 
 
 def _read(code) -> dict:
