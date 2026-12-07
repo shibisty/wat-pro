@@ -21,6 +21,7 @@ LANGUAGES = {
     "ps": "پښتو", "jv": "Basa Jawa", "te": "తెలుగు", "mr": "मराठी", "ta": "தமிழ்",
     "ha": "Hausa", "gu": "ગુજરાતી",
     "ro": "Română",
+    "hu": "Magyar",
 }
 RTL_LANGUAGES = {"ar", "ur", "fa", "ps"}
 

@@ -46,6 +46,7 @@ SUPPORTED_LANGUAGES = {
     "ha": "Hausa",
     "gu": "ગુજરાતી",
     "ro": "Română",
+    "hu": "Magyar",
 }
 RTL_LANGUAGES = {"ar", "ur", "fa", "ps"}
 
@@ -84,6 +85,7 @@ ACCEPT_LANGUAGE_MAP = {
     "ha": "ha-NG,ha;q=0.9,en;q=0.8",
     "gu": "gu-IN,gu;q=0.9,en;q=0.8",
     "ro": "ro-RO,ro;q=0.9,en;q=0.8",
+    "hu": "hu-HU,hu;q=0.9,en;q=0.8",
 }
 
 # The BCP47 tag the page will see via navigator.language/languages
@@ -96,6 +98,7 @@ NAVIGATOR_LOCALE_MAP = {
     "pa": "pa-IN", "ur": "ur-PK", "fa": "fa-IR", "ps": "ps-AF", "jv": "jv-ID",
     "te": "te-IN", "mr": "mr-IN", "ta": "ta-IN", "ha": "ha-NG", "gu": "gu-IN",
     "ro": "ro-RO",
+    "hu": "hu-HU",
 }
 
 
