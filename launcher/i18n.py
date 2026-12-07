@@ -22,6 +22,7 @@ LANGUAGES = {
     "ha": "Hausa", "gu": "ગુજરાતી",
     "ro": "Română",
     "hu": "Magyar",
+    "cs": "Čeština",
 }
 RTL_LANGUAGES = {"ar", "ur", "fa", "ps"}
 
