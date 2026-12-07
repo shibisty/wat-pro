@@ -38,6 +38,7 @@ LANGUAGES = {
     "om": "Afaan Oromoo",
     "ne": "नेपाली",
     "ml": "മലയാളം",
+    "kn": "ಕನ್ನಡ",
 }
 RTL_LANGUAGES = {"ar", "ur", "fa", "ps"}
 
