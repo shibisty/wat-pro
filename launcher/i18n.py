@@ -42,6 +42,7 @@ LANGUAGES = {
     "or": "ଓଡ଼ିଆ",
     "as": "অসমীয়া",
     "si": "සිංහල",
+    "my": "မြန်မာ",
 }
 RTL_LANGUAGES = {"ar", "ur", "fa", "ps"}
 
