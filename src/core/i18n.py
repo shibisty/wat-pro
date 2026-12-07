@@ -50,6 +50,7 @@ SUPPORTED_LANGUAGES = {
     "cs": "Čeština",
     "el": "Ελληνικά",
     "be": "Беларуская",
+    "az": "Azərbaycan",
 }
 RTL_LANGUAGES = {"ar", "ur", "fa", "ps"}
 
@@ -92,6 +93,7 @@ ACCEPT_LANGUAGE_MAP = {
     "cs": "cs-CZ,cs;q=0.9,en;q=0.8",
     "el": "el-GR,el;q=0.9,en;q=0.8",
     "be": "be-BY,be;q=0.9,en;q=0.8",
+    "az": "az-AZ,az;q=0.9,en;q=0.8",
 }
 
 # The BCP47 tag the page will see via navigator.language/languages
@@ -108,6 +110,7 @@ NAVIGATOR_LOCALE_MAP = {
     "cs": "cs-CZ",
     "el": "el-GR",
     "be": "be-BY",
+    "az": "az-AZ",
 }
 
 

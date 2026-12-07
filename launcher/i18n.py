@@ -25,6 +25,7 @@ LANGUAGES = {
     "cs": "Čeština",
     "el": "Ελληνικά",
     "be": "Беларуская",
+    "az": "Azərbaycan",
 }
 RTL_LANGUAGES = {"ar", "ur", "fa", "ps"}
 
