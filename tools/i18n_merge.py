@@ -63,8 +63,18 @@ def merge(code, new):
     src_cur, l_cur = _load(src_path), _load(l_path)
     pool = dict(l_cur, **src_cur)
     pool.update(new)
-    _write(src_path, {k: pool[k] for k in src_en if k in pool})
-    _write(l_path, {k: pool[k] for k in l_en if k in pool})
+    # Keys the file already has but en.json lacks are kept (after the en keys)
+    # and reported: dropping them silently loses translations the code may use.
+    stray = [k for k in src_cur if k not in src_en]
+    if stray:
+        print(f"WARN {code}: kept keys missing from en.json: {', '.join(stray)}")
+    out = {k: pool[k] for k in src_en if k in pool}
+    out.update((k, src_cur[k]) for k in stray)
+    _write(src_path, out)
+    l_stray = [k for k in l_cur if k not in l_en]
+    l_out = {k: pool[k] for k in l_en if k in pool}
+    l_out.update((k, l_cur[k]) for k in l_stray)
+    _write(l_path, l_out)
     return []
 
 
