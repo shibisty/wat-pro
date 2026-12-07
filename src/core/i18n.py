@@ -60,6 +60,7 @@ SUPPORTED_LANGUAGES = {
     "ig": "Igbo",
     "sn": "chiShona",
     "mg": "Malagasy",
+    "om": "Afaan Oromoo",
 }
 RTL_LANGUAGES = {"ar", "ur", "fa", "ps"}
 
@@ -112,6 +113,7 @@ ACCEPT_LANGUAGE_MAP = {
     "ig": "ig-NG,ig;q=0.9,en;q=0.8",
     "sn": "sn-ZW,sn;q=0.9,en;q=0.8",
     "mg": "mg-MG,mg;q=0.9,en;q=0.8",
+    "om": "om-ET,om;q=0.9,en;q=0.8",
 }
 
 # The BCP47 tag the page will see via navigator.language/languages
@@ -138,6 +140,7 @@ NAVIGATOR_LOCALE_MAP = {
     "ig": "ig-NG",
     "sn": "sn-ZW",
     "mg": "mg-MG",
+    "om": "om-ET",
 }
 
 

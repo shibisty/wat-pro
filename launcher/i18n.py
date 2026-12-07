@@ -35,6 +35,7 @@ LANGUAGES = {
     "ig": "Igbo",
     "sn": "chiShona",
     "mg": "Malagasy",
+    "om": "Afaan Oromoo",
 }
 RTL_LANGUAGES = {"ar", "ur", "fa", "ps"}
 
