@@ -55,6 +55,7 @@ SUPPORTED_LANGUAGES = {
     "ms": "Bahasa Melayu",
     "tl": "Tagalog",
     "ceb": "Cebuano",
+    "su": "Basa Sunda",
 }
 RTL_LANGUAGES = {"ar", "ur", "fa", "ps"}
 
@@ -102,6 +103,7 @@ ACCEPT_LANGUAGE_MAP = {
     "ms": "ms-MY,ms;q=0.9,en;q=0.8",
     "tl": "fil-PH,fil;q=0.9,tl;q=0.8,en;q=0.7",
     "ceb": "ceb-PH,ceb;q=0.9,en;q=0.8",
+    "su": "su-ID,su;q=0.9,en;q=0.8",
 }
 
 # The BCP47 tag the page will see via navigator.language/languages
@@ -123,6 +125,7 @@ NAVIGATOR_LOCALE_MAP = {
     "ms": "ms-MY",
     "tl": "fil-PH",
     "ceb": "ceb-PH",
+    "su": "su-ID",
 }
 
 

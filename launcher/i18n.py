@@ -30,6 +30,7 @@ LANGUAGES = {
     "ms": "Bahasa Melayu",
     "tl": "Tagalog",
     "ceb": "Cebuano",
+    "su": "Basa Sunda",
 }
 RTL_LANGUAGES = {"ar", "ur", "fa", "ps"}
 
