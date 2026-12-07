@@ -37,6 +37,7 @@ LANGUAGES = {
     "mg": "Malagasy",
     "om": "Afaan Oromoo",
     "ne": "नेपाली",
+    "ml": "മലയാളം",
 }
 RTL_LANGUAGES = {"ar", "ur", "fa", "ps"}
 
