@@ -155,7 +155,7 @@ class StepDialog(QDialog):
         self.wait_timeout_spin.setRange(500, 60000)
         self.wait_timeout_spin.setSingleStep(500)
         self.wait_timeout_spin.setValue(int(step.get("wait_timeout_ms", 5000) or 5000))
-        self.wait_timeout_spin.setSuffix(" мс")
+        self.wait_timeout_spin.setSuffix(" " + tr("unit_ms"))
         selector_row.addWidget(self.wait_timeout_spin)
         layout.addLayout(selector_row)
 
@@ -165,7 +165,7 @@ class StepDialog(QDialog):
         self.delay_spin.setRange(0, 30000)
         self.delay_spin.setSingleStep(100)
         self.delay_spin.setValue(int(step.get("delay_ms", 0) or 0))
-        self.delay_spin.setSuffix(" мс")
+        self.delay_spin.setSuffix(" " + tr("unit_ms"))
         delay_row.addWidget(self.delay_spin)
         delay_row.addStretch()
         layout.addLayout(delay_row)

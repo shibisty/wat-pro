@@ -9,18 +9,15 @@ from email.mime.text import MIMEText
 from email.utils import formatdate
 
 from ..core.config import APP_NAME
+from ..core.i18n import text as _t
 from ..data import notification_settings_repo
 from .secure_storage import get_password, SecureStorageUnavailable
 
 
 def build_message(scenario_name: str, success: bool, details: str, from_addr: str, to_addr: str) -> MIMEText:
-    status = "УСПЕШНО" if success else "ОШИБКА"
-    subject = f"[{APP_NAME}] Сценарий «{scenario_name}»: {status}"
-    body = (
-        f"Сценарий: {scenario_name}\n"
-        f"Результат: {status}\n\n"
-        f"{details}"
-    )
+    status = _t("mail_status_ok" if success else "mail_status_failed")
+    subject = f"[{APP_NAME}] " + _t("mail_subject", name=scenario_name, status=status)
+    body = _t("mail_body", name=scenario_name, status=status) + f"\n\n{details}"
     msg = MIMEText(body, _charset="utf-8")
     msg["Subject"] = subject
     msg["From"] = from_addr
@@ -56,12 +53,12 @@ def send_manual_notification(conn, scenario_name: str, details: str = ""):
     configured (host + recipient).
     """
     settings = notification_settings_repo.get_settings(conn)
-    return _send(conn, settings, scenario_name, True, details, subject_note="Уведомление из сценария")
+    return _send(conn, settings, scenario_name, True, details, subject_note=_t("mail_step_subject"))
 
 
 def _send(conn, settings, scenario_name, success, details, subject_note=None):
     if not settings["smtp_host"] or not settings["to_addr"]:
-        raise RuntimeError("Рассылка включена, но SMTP не настроен (хост/получатель пусты)")
+        raise RuntimeError(_t("mail_not_configured"))
 
     password = get_password(settings["username"]) if settings["username"] else None
 
@@ -85,8 +82,8 @@ def _send(conn, settings, scenario_name, success, details, subject_note=None):
 def send_test_email(settings: dict, password: str):
     """Sends a test email with explicitly passed-in settings (used by the "Send test" button in the UI)."""
     msg = build_message(
-        "Тестовое письмо", True,
-        "Если вы получили это письмо — настройки SMTP работают корректно.",
+        _t("mail_test_name"), True,
+        _t("mail_test_body"),
         settings["from_addr"] or settings["username"], settings["to_addr"],
     )
     with smtplib.SMTP(settings["smtp_host"], settings["smtp_port"], timeout=15) as server:

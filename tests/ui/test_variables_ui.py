@@ -51,8 +51,9 @@ def test_editor_run_substitutes_saves_and_hides_secrets(shell, editor, qtbot, ht
     orig_log = editor.log
     editor.log = lambda text, level="info": (lines.append((level, text)), orig_log(text, level))
     try:
+        done = editor.t("log_scenario_success")
         editor.play_scenario()
-        qtbot.waitUntil(lambda: any("завершён успешно" in t for _l, t in lines), timeout=30000)
+        qtbot.waitUntil(lambda: any(t == done for _l, t in lines), timeout=30000)
     finally:
         editor.log = orig_log
     text = "\n".join(t for _l, t in lines)
@@ -67,7 +68,8 @@ def test_editor_run_substitutes_saves_and_hides_secrets(shell, editor, qtbot, ht
     editor.log = lambda text, level="info": (lines.append((level, text)), orig_log(text, level))
     try:
         editor.play_scenario()
-        qtbot.waitUntil(lambda: any("остановлен" in t for _l, t in lines), timeout=30000)
+        stopped = editor.t("log_scenario_stopped").split("{")[0]
+        qtbot.waitUntil(lambda: any(t.startswith(stopped) for _l, t in lines), timeout=30000)
     finally:
         editor.log = orig_log
     assert any("something else" in t for _l, t in lines)

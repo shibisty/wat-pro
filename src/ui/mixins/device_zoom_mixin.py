@@ -16,7 +16,7 @@ class DeviceZoomMixin:
         width, height = DEVICE_PRESETS[name]
         self.width_spin.setValue(width)
         self.height_spin.setValue(height)
-        self.log(f"Применён пресет «{name}»: {width}×{height} px")
+        self.log(self.t("log_preset_applied").format(name=name, width=width, height=height))
 
     def on_device_size_changed(self):
         if getattr(self, "_fs_state", None) is not None:

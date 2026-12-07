@@ -68,7 +68,7 @@ def run_gui(opts):
     sys.exit(app.exec())
 
 
-def run_headless(scenario_id: str, project_id: str = None, opts_env: str = None):
+def run_headless(scenario_id: str, project_id: str = None, opts_env: str = None, lang: str = None):
     """
     Opens the scenario's URL, runs its steps through the same
     ScenarioRunner as the interactive editor, writes collect results to
@@ -88,7 +88,7 @@ def run_headless(scenario_id: str, project_id: str = None, opts_env: str = None)
     from PyQt6.QtWidgets import QApplication
 
     from .core.scenario_runner import ScenarioRunner
-    from .core.i18n import ACCEPT_LANGUAGE_MAP, NAVIGATOR_LOCALE_MAP
+    from .core.i18n import ACCEPT_LANGUAGE_MAP, NAVIGATOR_LOCALE_MAP, set_active_language, saved_language, text as _t
     from .core import project_context
     from .data import database, scenarios_repo, collected_data_repo, cron_jobs_repo, projects_repo, migrations
     from .notifications import email_notifier
@@ -96,6 +96,7 @@ def run_headless(scenario_id: str, project_id: str = None, opts_env: str = None)
 
     app = QApplication(sys.argv)
     app.setApplicationName(APP_NAME)
+    set_active_language(saved_language(lang))  # the run log and the e-mail
     from .core.single_instance import announce_program_running
     running_marker = announce_program_running(app)  # noqa: F841
 
@@ -104,12 +105,12 @@ def run_headless(scenario_id: str, project_id: str = None, opts_env: str = None)
     if not project_id or not projects_repo.get_project(project_id):
         project_id = projects_repo.find_project_for_scenario(scenario_id)
     if not project_id:
-        print(f"Сценарий id={scenario_id} не найден ни в одном проекте", file=sys.stderr)
+        print(_t("log_headless_scenario_no_project", id=scenario_id), file=sys.stderr)
         sys.exit(1)
     project_context.set_current(project_id)
     scenario = scenarios_repo.get_scenario(scenario_id)
     if not scenario:
-        print(f"Сценарий id={scenario_id} не найден", file=sys.stderr)
+        print(_t("log_headless_scenario_not_found", id=scenario_id), file=sys.stderr)
         sys.exit(1)
 
     # off-the-record, or a throw-away named profile when the scenario has
@@ -162,7 +163,7 @@ def run_headless(scenario_id: str, project_id: str = None, opts_env: str = None)
         try:
             email_notifier.send_notification(conn, scenario["name"], success, details)
         except Exception as e:
-            print(f"Не удалось отправить уведомление: {e}", file=sys.stderr)
+            print(_t("log_headless_notify_failed", error=e), file=sys.stderr)
 
         conn.close()
         code = 0 if success else 1  # exit code = result, so Task Scheduler (and tests/CI) see a failed run
@@ -186,7 +187,7 @@ def run_headless(scenario_id: str, project_id: str = None, opts_env: str = None)
         except (TypeError, RuntimeError):
             pass
         if not ok:
-            log("Не удалось загрузить страницу", "error")
+            log(_t("log_headless_load_failed"), "error")
             finish(False)
             return
         runner = ScenarioRunner(view.page())
@@ -204,7 +205,7 @@ def run_headless(scenario_id: str, project_id: str = None, opts_env: str = None)
             on_log=log,
             on_collect=on_collect,
             on_finished=finish,
-            start_message=f"=== Headless-прогон сценария '{scenario['name']}' ===",
+            start_message=_t("log_headless_run_named", name=scenario['name']),
         )
 
     # {{name}} variables: --env (the scheduler / launcher), else the scenario's
@@ -214,21 +215,21 @@ def run_headless(scenario_id: str, project_id: str = None, opts_env: str = None)
     env_missing = bool(opts_env) and variables_repo.find_group(variables_repo.load(project_id), opts_env) is None
     var_group, var_values = variables_repo.resolve(project_id, scenario, None if env_missing else opts_env)
     if env_missing:
-        log(f"Группа переменных «{opts_env}» не найдена", "error")
+        log(_t("log_headless_env_missing", name=opts_env), "error")
     elif var_group is not None:
-        log(f"Переменные: группа «{var_group['name']}» ({len(var_values)})")
+        log(_t("vars_log_group", name=var_group['name'], count=len(var_values)))
     url = substitute((scenario.get("url") or "").strip(), var_values)
 
     def open_start_page(loaded=(), errors=()):
         for entry, _info in loaded:
-            log(f"Extension on: {entry['name']}")
+            log(_t("ext_log_loaded", name=entry['name']))
         for entry, message in errors:
-            log(f"Extension failed: {entry['name'] if entry else '?'}: {message}", "error")
+            log(_t("ext_log_failed", name=entry['name'] if entry else '?', error=message), "error")
         if env_missing:
             finish(False)  # a scheduled run against the wrong environment is worse than none
             return
         if not url:
-            log("У сценария не задан URL — нечего открывать", "error")
+            log(_t("log_headless_no_url"), "error")
             finish(False)
             return
         full = url if url.startswith(("http://", "https://")) else "https://" + url
@@ -256,7 +257,7 @@ def main(argv=None):
     runtime_options.apply_environment(opts)  # Chromium flags: before QApplication
 
     if opts.run_scenario is not None:
-        run_headless(opts.run_scenario, opts.project, opts.env)
+        run_headless(opts.run_scenario, opts.project, opts.env, opts.lang)
     else:
         run_gui(opts)
 

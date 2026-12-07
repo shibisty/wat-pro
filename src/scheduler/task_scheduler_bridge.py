@@ -11,6 +11,8 @@ a RuntimeError with a clear message.
 import platform
 import subprocess
 
+from ..core.i18n import text as _t
+
 TASK_PREFIX = "QtTestTool_"
 
 
@@ -35,7 +37,7 @@ def create_task(task_name: str, scenario_id: str, schedule_type: str, schedule_v
       - 'minutely' -> number of minutes between runs, e.g. "15"
     """
     if not is_supported():
-        raise RuntimeError("Планировщик задач (Task Scheduler) доступен только на Windows")
+        raise RuntimeError(_t("sched_windows_only"))
 
     if project_id is None:
         from ..core import project_context
@@ -52,11 +54,11 @@ def create_task(task_name: str, scenario_id: str, schedule_type: str, schedule_v
     elif schedule_type == "minutely":
         args += ["/sc", "minute", "/mo", str(int(schedule_value))]
     else:
-        raise ValueError(f"Неизвестный тип расписания: {schedule_type}")
+        raise ValueError(_t("sched_unknown_type", type=schedule_type))
 
     result = subprocess.run(args, capture_output=True, text=True)
     if result.returncode != 0:
-        raise RuntimeError(f"schtasks завершился с ошибкой: {(result.stderr or result.stdout).strip()}")
+        raise RuntimeError(_t("sched_schtasks_failed", error=(result.stderr or result.stdout).strip()))
     return True
 
 
@@ -68,10 +70,10 @@ def delete_task(task_name: str):
 
 def run_task_now(task_name: str):
     if not is_supported():
-        raise RuntimeError("Планировщик задач (Task Scheduler) доступен только на Windows")
+        raise RuntimeError(_t("sched_windows_only"))
     result = subprocess.run(["schtasks", "/run", "/tn", task_name], capture_output=True, text=True)
     if result.returncode != 0:
-        raise RuntimeError(f"Не удалось запустить задачу: {(result.stderr or result.stdout).strip()}")
+        raise RuntimeError(_t("sched_run_failed", error=(result.stderr or result.stdout).strip()))
 
 
 def task_exists(task_name: str) -> bool:

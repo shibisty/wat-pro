@@ -98,7 +98,7 @@ def test_open_play_and_reload_after_save(bridge, shell, editor, qtbot, http_serv
     assert saved["reloaded_in_window"] and len(editor.steps) == 2
     err, run = tool(qtbot, "live_play_scenario", timeout=60000)
     assert not err and run["success"] is True
-    assert any("завершён успешно" in line["text"] for line in run["log"])
+    assert any(line["text"] == shell.t("log_scenario_success") for line in run["log"])
     err, msg = tool(qtbot, "live_open_scenario", scenario_id="nope")
     assert err and "not_found" in msg
     scenarios_repo.delete_scenario(sid)

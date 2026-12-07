@@ -687,5 +687,6 @@ class ScenarioEditorPage(
         self.tool_dock_manager.schedule_update()
         self.storage_view.retranslate()
         self.cache_files_view.setHorizontalHeaderLabels([t(k) for k in self.cache_files_view.header_keys])
+        self.dom_tree_view.retranslate(t)
         self.cache_files_view.search_edit.setPlaceholderText(t("placeholder_table_search"))
         

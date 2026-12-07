@@ -46,11 +46,13 @@ def test_editor_run_switches_phone_and_desktop(shell, editor, qtbot, http_server
     orig = editor.log
     editor.log = lambda text, level="info": (lines.append((level, text)), orig(text, level))
     try:
+        done = editor.t("log_scenario_success")
+        stopped = editor.t("log_scenario_stopped").split("{")[0]
         editor.play_scenario()
-        qtbot.waitUntil(lambda: any("завершён успешно" in t or "остановлен" in t for _l, t in lines), timeout=60000)
+        qtbot.waitUntil(lambda: any(t == done or t.startswith(stopped) for _l, t in lines), timeout=60000)
     finally:
         editor.log = orig
-    assert any("завершён успешно" in t for _l, t in lines), "\n".join(t for _l, t in lines)[-2000:]
+    assert any(t == done for _l, t in lines), "\n".join(t for _l, t in lines)[-2000:]
     # the editor ends on the last view; the next run starts from the scenario's own size
     assert (editor.width_spin.value(), editor.height_spin.value()) == (1366, 768)
     assert "📱 393×852" in editor.steps_list.item(1).text()

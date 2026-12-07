@@ -126,7 +126,7 @@ class ScenarioMixin:
         if data["url"]:
             self.navigate()
 
-        self.log(f"Создан новый сценарий: {self.current_scenario_name}")
+        self.log(self.t("log_scenario_created").format(name=self.current_scenario_name))
 
     def _remember_last_scenario(self, scenario_id):
         """For the `--scenario last` launch option."""
@@ -148,7 +148,7 @@ class ScenarioMixin:
     def _load_scenario(self, scenario_id):
         data = scenarios_repo.get_scenario(scenario_id)
         if not data:
-            self.log("Сценарий не найден", "error")
+            self.log(self.t("log_scenario_not_found"), "error")
             return
         self.current_scenario_id = data["id"]
         self.current_scenario_name = data["name"]
@@ -171,7 +171,7 @@ class ScenarioMixin:
             self.refresh_variables_combo()
         if data.get("url"):
             self.navigate()
-        self.log(f"Загружен сценарий: {self.current_scenario_name}")
+        self.log(self.t("log_scenario_loaded").format(name=self.current_scenario_name))
 
     def edit_scenario_name(self):
         """Edit the current scenario: name + start URL + start size
@@ -224,7 +224,7 @@ class ScenarioMixin:
 
     def delete_scenario(self):
         if self.current_scenario_id is None:
-            self.log("Сначала выберите сценарий в списке", "error")
+            self.log(self.t("log_select_scenario_list_first"), "error")
             return
         reply = QMessageBox.question(
             self,
@@ -235,7 +235,7 @@ class ScenarioMixin:
         if reply != QMessageBox.StandardButton.Yes:
             return
         scenarios_repo.delete_scenario(self.current_scenario_id)
-        self.log(f"Сценарий удалён: {self.current_scenario_name}")
+        self.log(self.t("log_scenario_deleted").format(name=self.current_scenario_name))
         self.current_scenario_id = None
         self.current_scenario_name = ""
         self.steps = []
@@ -338,12 +338,12 @@ class ScenarioMixin:
 
     def undo_steps(self):
         if not getattr(self, "_undo_stack", None):
-            self.log("Нечего отменять", "info")
+            self.log(self.t("log_nothing_to_undo"), "info")
             return
         self.steps = self._undo_stack.pop()
         self._refresh_steps_list()
         self._autosave()
-        self.log("Отменено последнее изменение шагов", "ok")
+        self.log(self.t("log_undo_done"), "ok")
 
     def import_recorder_file(self):
         """
@@ -519,10 +519,10 @@ class ScenarioMixin:
         in the step's JS code, at any moment.
         """
         if getattr(self, "current_scenario_id", None) is None:
-            self.log("InsertToDB: сценарий ещё не назван — данные не записаны в БД.", "error")
+            self.log(self.t("log_insert_db_no_name"), "error")
             return
         collected_data_repo.insert_row(self.db_conn, self.current_scenario_id, data)
-        self.log(f"InsertToDB: записано в БД ({len(data)} симв.)", "ok")
+        self.log(self.t("log_insert_db_done").format(count=len(data)), "ok")
 
     # ---------------- Fresh (off-the-record) session for a run ----------------
 
@@ -617,10 +617,10 @@ class ScenarioMixin:
         step 1. To resume from where it stopped — see
         pause_scenario()/resume_scenario()."""
         if hasattr(self, "_scenario_runner") and self._scenario_runner.running:
-            self.log("Сценарий уже выполняется", "error")
+            self.log(self.t("log_already_running"), "error")
             return
         if not self.steps:
-            self.log("Нет шагов для выполнения", "error")
+            self.log(self.t("log_no_steps"), "error")
             return
 
         saved = scenarios_repo.get_scenario(self.current_scenario_id) if getattr(
@@ -629,7 +629,7 @@ class ScenarioMixin:
             # a previous run may have ended on a phone size: start from the scenario's own
             self.width_spin.setValue(int(saved.get("width") or self.width_spin.value()))
             self.height_spin.setValue(int(saved.get("height") or self.height_spin.value()))
-        self.log("=== Новая сессия: очищаю куки/кэш/localStorage перед запуском ===")
+        self.log(self.t("log_new_session_start"))
         ext_session = self._start_fresh_session()
 
         group, values, secrets = self._active_variables()
@@ -680,7 +680,7 @@ class ScenarioMixin:
         if not hasattr(self, "_scenario_runner") or self._scenario_runner.paused_at_index is None:
             return
         resume_from = self._scenario_runner.paused_at_index
-        self.log(f"=== Продолжаю с шага {resume_from + 1} (та же сессия, без очистки) ===")
+        self.log(self.t("log_resuming").format(n=resume_from + 1))
         self._run_loaded_scenario(resume_from=resume_from)
 
     def _update_run_controls(self):
@@ -703,18 +703,18 @@ class ScenarioMixin:
 
         def on_collect(index, step, result):
             if getattr(self, "current_scenario_id", None) is None:
-                self.log(f"Шаг {index + 1}: сценарий ещё не назван — результат не записан в БД.", "error")
+                self.log(self.t("log_collect_no_name").format(n=index + 1), "error")
                 return
             text = "" if result is None else str(result)
             collected_data_repo.insert_row(self.db_conn, self.current_scenario_id, text)
-            self.log(f"Шаг {index + 1}: результат сохранён в БД", "ok")
+            self.log(self.t("log_collect_saved").format(n=index + 1), "ok")
 
         def on_notify(index, step, result):
-            details = f"Шаг {index + 1}: {step['js'].strip()[:120]}\nРезультат: {result}"
+            details = self.t("email_step_details").format(n=index + 1, code=step['js'].strip()[:120], result=result)
             email_notifier.send_manual_notification(
-                self.db_conn, self.current_scenario_name or "(без имени)", details
+                self.db_conn, self.current_scenario_name or self.t("label_unnamed_scenario"), details
             )
-            self.log(f"Шаг {index + 1}: уведомление отправлено", "ok")
+            self.log(self.t("log_notify_sent").format(n=index + 1), "ok")
 
         def on_paused(next_index):
             self._update_run_controls()
@@ -726,7 +726,7 @@ class ScenarioMixin:
                 except Exception:
                     pass
             self._cleanup_session()
-            self.log("=== Сессия очищена после завершения сценария ===")
+            self.log(self.t("log_session_cleaned"))
             self._update_run_controls()
 
         def on_viewport(spec):
@@ -742,7 +742,8 @@ class ScenarioMixin:
             if height:
                 self.height_spin.setValue(height)
 
-        start_msg = f"=== Запуск сценария '{self.current_scenario_name or '(без имени)'}' ==="
+        start_msg = self.t("log_scenario_start_named").format(
+            name=self.current_scenario_name or self.t("label_unnamed_scenario"))
         self._scenario_runner.run(
             self.steps,
             on_log=self.log,

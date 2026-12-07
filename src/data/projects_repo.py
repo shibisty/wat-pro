@@ -19,6 +19,7 @@ import zipfile
 from datetime import datetime, timezone
 
 from ..core.config import APP_DIR
+from ..core.i18n import text as _t
 
 PROJECTS_DIR = os.path.join(APP_DIR, "projects")
 TRASH_DIR = os.path.join(APP_DIR, "trash", "projects")
@@ -97,7 +98,7 @@ def get_project(project_id: str):
 def create_project(name: str, description: str = "") -> str:
     name = (name or "").strip()
     if not name:
-        raise ValueError("Project name can't be empty")
+        raise ValueError(_t("error_project_name_empty"))
     project_id = str(uuid.uuid4())
     os.makedirs(scenarios_dir(project_id), exist_ok=True)
     _write({
@@ -117,7 +118,7 @@ def update_project(project_id: str, **fields) -> dict:
     if "name" in fields:
         fields["name"] = (fields["name"] or "").strip()
         if not fields["name"]:
-            raise ValueError("Project name can't be empty")
+            raise ValueError(_t("error_project_name_empty"))
     fields.pop("id", None)
     data.update(fields)
     data.pop("scenario_count", None)
@@ -183,14 +184,14 @@ def import_project(zip_path: str) -> str:
             for member in zf.namelist():
                 target = os.path.realpath(os.path.join(tmp, member))
                 if not target.startswith(os.path.realpath(tmp) + os.sep):
-                    raise ValueError(f"Unsafe path in archive: {member}")
+                    raise ValueError(_t("project_import_unsafe_path", path=member))
             zf.extractall(tmp)
         meta_path = os.path.join(tmp, PROJECT_FILE)
         try:
             with open(meta_path, "r", encoding="utf-8") as f:
                 meta = json.load(f)
         except (OSError, ValueError):
-            raise ValueError("Not a WAT Pro project: project.json is missing or broken")
+            raise ValueError(_t("project_import_not_project"))
         new_id = str(uuid.uuid4())
         os.makedirs(os.path.join(tmp, "scenarios"), exist_ok=True)
         shutil.copytree(tmp, project_dir(new_id))

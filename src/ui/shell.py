@@ -16,7 +16,7 @@ from PyQt6.QtWebEngineCore import QWebEngineProfile
 from ..core.config import SETTINGS_PATH, APP_FULL_NAME, ICON_PATH
 from ..core.i18n import (
     SUPPORTED_LANGUAGES, RTL_LANGUAGES, ACCEPT_LANGUAGE_MAP, NAVIGATOR_LOCALE_MAP,
-    load_translations, detect_system_language,
+    load_translations, detect_system_language, set_active_language,
 )
 from ..core.system_theme import detect_system_theme, apply_native_titlebar_theme
 from ..core.theming import build_stylesheet
@@ -70,6 +70,7 @@ class AppShell(QMainWindow):
             self.language = self.options.lang
 
         self.tr_dict = load_translations(self.language)
+        set_active_language(self.language)
         QApplication.instance().setLayoutDirection(
             Qt.LayoutDirection.RightToLeft if self.language in RTL_LANGUAGES else Qt.LayoutDirection.LeftToRight
         )
@@ -326,6 +327,7 @@ class AppShell(QMainWindow):
         self.settings.setValue("profile/language", self.language)
         self.settings.sync()
         self.tr_dict = load_translations(self.language)
+        set_active_language(self.language)
         QApplication.instance().setLayoutDirection(
             Qt.LayoutDirection.RightToLeft if self.language in RTL_LANGUAGES else Qt.LayoutDirection.LeftToRight
         )

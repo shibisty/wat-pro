@@ -7,8 +7,6 @@ settings that get forwarded into the web page itself.
 import json
 import os
 
-from PyQt6.QtCore import QLocale
-
 from .config import TRANSLATIONS_DIR
 
 # ---------------------------------------------------------------------------
@@ -126,6 +124,7 @@ def load_translations(lang_code: str) -> dict:
 def detect_system_language() -> str:
     """Detects the OS language and maps it to a supported one."""
     try:
+        from PyQt6.QtCore import QLocale  # here, so i18n imports without Qt (the MCP process)
         locale_name = QLocale.system().name()  # e.g. "ru_RU", "zh_CN"
         code = locale_name.split("_")[0].lower()
         if code in SUPPORTED_LANGUAGES:
@@ -136,3 +135,49 @@ def detect_system_language() -> str:
         pass
     return "en"
     
+
+
+# ---------------------------------------------------------------------------
+# The active UI language for code that has no window of its own: the
+# scenario runner's log, e-mail notifications, scheduler errors, the
+# headless run. The window sets it (and again on a language switch); a
+# headless run sets it from --lang or the saved setting.
+# ---------------------------------------------------------------------------
+_active = {"code": "en", "texts": None}
+
+
+def set_active_language(code: str):
+    _active["code"] = code if code in SUPPORTED_LANGUAGES else "en"
+    _active["texts"] = load_translations(_active["code"])
+
+
+def active_language() -> str:
+    return _active["code"]
+
+
+def text(key: str, **values) -> str:
+    """The key's text in the active language; {placeholders} filled from values."""
+    if _active["texts"] is None:
+        set_active_language(_active["code"])
+    s = _active["texts"].get(key, key)
+    if values:
+        try:
+            return s.format(**values)
+        except (KeyError, IndexError, ValueError):
+            return s
+    return s
+
+
+def saved_language(cli_lang: str = None) -> str:
+    """--lang, else the language saved by the window, else the system's."""
+    if cli_lang in SUPPORTED_LANGUAGES:
+        return cli_lang
+    try:
+        from PyQt6.QtCore import QSettings
+        from .config import SETTINGS_PATH
+        value = QSettings(SETTINGS_PATH, QSettings.Format.IniFormat).value("profile/language")
+        if value in SUPPORTED_LANGUAGES:
+            return value
+    except Exception:
+        pass
+    return detect_system_language()

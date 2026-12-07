@@ -41,6 +41,7 @@ from PyQt6.QtCore import QTimer
 
 from ..web.recorder_replay_js import build_recorder_run_script, RECORDER_RESULT_CHECK_JS
 from .variables import resolve_step, names_in, is_valid_name
+from .i18n import text as _t
 
 _POLL_INTERVAL_MS = 200
 _NAVIGATION_TIMEOUT_MS = 15000
@@ -135,11 +136,11 @@ class ScenarioRunner:
         """
         if self.running:
             if on_log:
-                on_log("Сценарий уже выполняется", "error")
+                on_log(_t("log_already_running"), "error")
             return
         if not steps:
             if on_log:
-                on_log("Нет шагов для выполнения", "error")
+                on_log(_t("log_no_steps"), "error")
             return
 
         self._steps = steps
@@ -160,7 +161,7 @@ class ScenarioRunner:
         self.running = True
         self._pause_requested = False
         self.paused_at_index = None
-        self._on_log(start_message or "=== Запуск сценария ===")
+        self._on_log(start_message or _t("log_scenario_start"))
         self._run_step(resume_from)
 
     def request_pause(self):
@@ -179,7 +180,7 @@ class ScenarioRunner:
     def _run_step(self, index):
         if index >= len(self._steps):
             self.running = False
-            self._on_log("=== Сценарий завершён успешно ===", "ok")
+            self._on_log(_t("log_scenario_success"), "ok")
             self._on_finished(True)
             return
 
@@ -187,13 +188,12 @@ class ScenarioRunner:
         step = resolve_step(self._steps[index], self.variables, missing)
         self._resolved[index] = step
         if missing:
-            self._on_log(f"Шаг {index + 1}: переменные не заданы — оставлены как есть: "
-                         + ", ".join(sorted(missing)), "error")
+            self._on_log(_t("run_vars_missing", n=index + 1, names=", ".join(sorted(missing))), "error")
         selector = (step.get("wait_for_selector") or "").strip()
 
         if selector:
             timeout_ms = int(step.get("wait_timeout_ms") or 5000)
-            self._on_log(f"Шаг {index + 1}: жду появления элемента «{selector}»…")
+            self._on_log(_t("log_wait_selector", n=index + 1, selector=selector))
             self._poll_for_selector(index, selector, timeout_ms, 0)
         else:
             self._execute_step(index)
@@ -203,11 +203,7 @@ class ScenarioRunner:
             return  # the scenario was stopped while we were waiting
 
         if elapsed_ms >= timeout_ms:
-            self._on_log(
-                f"Шаг {index + 1}: элемент «{selector}» не появился за {timeout_ms} мс — "
-                f"выполняю шаг как есть",
-                "error",
-            )
+            self._on_log(_t("log_selector_timeout", n=index + 1, selector=selector, timeout=timeout_ms), "error")
             self._execute_step(index)
             return
 
@@ -248,7 +244,7 @@ class ScenarioRunner:
             self._execute_viewport_step(index)
             return
 
-        self._on_log(f"Шаг {index + 1}: {self._shown(index, 'js').strip()[:80]}")
+        self._on_log(_t("log_step_running", n=index + 1, code=self._shown(index, 'js').strip()[:80]))
 
         # reset the flags before the step — from here on we watch whether
         # THIS step triggered page navigation (e.g. a link click)
@@ -267,33 +263,30 @@ class ScenarioRunner:
             try:
                 self._on_collect(index, step, result)
             except Exception as e:
-                self._on_log(f"Не удалось сохранить результат шага {index + 1} в БД: {e}", "error")
+                self._on_log(_t("log_collect_failed", n=index + 1, error=e), "error")
 
         if step.get("notify"):
             try:
                 self._on_notify(index, step, result)
             except Exception as e:
-                self._on_log(f"Не удалось отправить уведомление на шаге {index + 1}: {e}", "error")
+                self._on_log(_t("log_notify_failed", n=index + 1, error=e), "error")
 
         expected = step.get("expected", "")
         if expected.strip():
             actual_str = "" if result is None else str(result)
             if actual_str != expected:
-                self._on_log(
-                    f"✗ Шаг {index + 1} провален. Ожидалось: {self._shown(index, 'expected')!r}, "
-                    f"получено: {actual_str!r}",
-                    "error",
-                )
+                self._on_log(_t("log_step_failed", n=index + 1, expected=repr(self._shown(index, 'expected')),
+                                actual=repr(actual_str)), "error")
                 self._on_step_result(index, False, result)
                 self.running = False
-                self._on_log(f"=== Сценарий остановлен на шаге {index + 1} ===", "error")
+                self._on_log(_t("log_scenario_stopped", n=index + 1), "error")
                 self._on_finished(False)
                 return
-            self._on_log(f"✓ Шаг {index + 1} успешен", "ok")
+            self._on_log(_t("log_step_success", n=index + 1), "ok")
             self._save_result(index, step, result)
             self._on_step_result(index, True, result)
         else:
-            self._on_log(f"✓ Шаг {index + 1} выполнен, результат: {result}", "ok")
+            self._on_log(_t("log_step_done_result", n=index + 1, result=result), "ok")
             self._save_result(index, step, result)
             self._on_step_result(index, True, result)
 
@@ -309,7 +302,7 @@ class ScenarioRunner:
         if not name:
             return
         if not is_valid_name(name):
-            self._on_log(f"Шаг {index + 1}: недопустимое имя переменной «{name}»", "error")
+            self._on_log(_t("run_bad_var_name", n=index + 1, name=name), "error")
             return
         if result is None:
             value = ""
@@ -319,7 +312,7 @@ class ScenarioRunner:
             value = str(result)
         self.variables[name] = value
         shown = "••••" if name in self._secrets else value[:80]
-        self._on_log(f"Шаг {index + 1}: {{{{{name}}}}} = {shown}")
+        self._on_log(_t("run_var_saved", n=index + 1, var="{{" + name + "}}", value=shown))
 
     def _execute_viewport_step(self, index):
         """Mobile/desktop switch: resize + UA + touch (via on_viewport), then
@@ -327,16 +320,15 @@ class ScenarioRunner:
         the new window size."""
         from ..web.emulation import normalize, describe
         spec = normalize(self._step(index))
-        self._on_log(f"Шаг {index + 1}: вид {describe(spec)}"
-                     + (" (мобильный)" if spec["mobile"] else " (десктоп)"))
+        self._on_log(_t("run_view_mobile" if spec["mobile"] else "run_view_desktop", n=index + 1, view=describe(spec)))
         if self._on_viewport is None:
-            self._on_log(f"Шаг {index + 1}: переключение вида здесь недоступно", "error")
+            self._on_log(_t("run_view_unavailable", n=index + 1), "error")
             self._finish_viewport(index, spec, False)
             return
         try:
             self._on_viewport(spec)
         except Exception as e:
-            self._on_log(f"Шаг {index + 1}: не удалось переключить вид: {e}", "error")
+            self._on_log(_t("run_view_failed", n=index + 1, error=e), "error")
             self._finish_viewport(index, spec, False)
             return
         self._wait_for_size(index, spec, 0)
@@ -351,8 +343,8 @@ class ScenarioRunner:
             ok = isinstance(size, list) and size[:2] == [spec["width"], spec["height"]]
             if ok or elapsed_ms >= 3000:
                 if not ok:
-                    self._on_log(f"Шаг {index + 1}: страница видит размер {size}, "
-                                 f"ожидался {spec['width']}×{spec['height']}", "error")
+                    self._on_log(_t("run_view_size_mismatch", n=index + 1, size=size,
+                                    width=spec['width'], height=spec['height']), "error")
                 if spec["reload"]:
                     self._nav_started = False
                     self._nav_finished = False
@@ -371,10 +363,10 @@ class ScenarioRunner:
         if not ok:
             self._on_step_result(index, False, result)
             self.running = False
-            self._on_log(f"=== Сценарий остановлен на шаге {index + 1} ===", "error")
+            self._on_log(_t("log_scenario_stopped", n=index + 1), "error")
             self._on_finished(False)
             return
-        self._on_log(f"✓ Шаг {index + 1}: вид {result}", "ok")
+        self._on_log(_t("run_view_done", n=index + 1, view=result), "ok")
         self._on_step_result(index, True, result)
         if navigation:
             self._nav_started = True  # the reload just started: wait for it
@@ -389,7 +381,7 @@ class ScenarioRunner:
         step = self._step(index)
         title = step.get("recorder_title") or "Recorder"
         recorder_steps = step.get("recorder_steps", [])
-        self._on_log(f"Шаг {index + 1}: воспроизвожу запись «{title}» ({len(recorder_steps)} действий)")
+        self._on_log(_t("run_recorder_playing", n=index + 1, title=title, count=len(recorder_steps)))
 
         # setViewport can't be applied from page JS — it's the actual
         # browser window, not something the page controls — so it was
@@ -400,7 +392,7 @@ class ScenarioRunner:
             try:
                 self._on_recorder_viewport(viewport.get("width"), viewport.get("height"))
             except Exception as e:
-                self._on_log(f"Не удалось применить размер окна из записи: {e}", "error")
+                self._on_log(_t("run_recorder_viewport_failed", error=e), "error")
 
         self._nav_started = False
         self._nav_finished = False
@@ -417,14 +409,10 @@ class ScenarioRunner:
                 return
             if result_json is None:
                 if elapsed_ms >= _RECORDER_TIMEOUT_MS:
-                    self._on_log(
-                        f"Шаг {index + 1}: воспроизведение записи не завершилось за "
-                        f"{_RECORDER_TIMEOUT_MS} мс",
-                        "error",
-                    )
+                    self._on_log(_t("run_recorder_timeout", n=index + 1, ms=_RECORDER_TIMEOUT_MS), "error")
                     self._on_step_result(index, False, None)
                     self.running = False
-                    self._on_log(f"=== Сценарий остановлен на шаге {index + 1} ===", "error")
+                    self._on_log(_t("log_scenario_stopped", n=index + 1), "error")
                     self._on_finished(False)
                     return
                 QTimer.singleShot(
@@ -436,18 +424,18 @@ class ScenarioRunner:
             try:
                 result = json.loads(result_json)
             except (TypeError, ValueError):
-                result = {"success": False, "error": "не удалось разобрать результат воспроизведения"}
+                result = {"success": False, "error": _t("run_recorder_unreadable")}
 
             if not result.get("success"):
                 at_step = result.get("atStep")
-                at_step_info = f" (действие №{at_step + 1} записи)" if at_step is not None else ""
-                self._on_log(
-                    f"✗ Шаг {index + 1} провален{at_step_info}: {result.get('error', '?')}",
-                    "error",
-                )
+                if at_step is not None:
+                    self._on_log(_t("run_recorder_failed_at", n=index + 1, action=at_step + 1,
+                                    error=result.get('error', '?')), "error")
+                else:
+                    self._on_log(_t("run_recorder_failed", n=index + 1, error=result.get('error', '?')), "error")
                 self._on_step_result(index, False, None)
                 self.running = False
-                self._on_log(f"=== Сценарий остановлен на шаге {index + 1} ===", "error")
+                self._on_log(_t("log_scenario_stopped", n=index + 1), "error")
                 self._on_finished(False)
                 return
 
@@ -468,14 +456,11 @@ class ScenarioRunner:
         if not self.running:
             return
         if self._nav_finished:
-            self._on_log(f"Шаг {index + 1}: переход завершён", "ok")
+            self._on_log(_t("log_nav_done", n=index + 1), "ok")
             self._continue_after_step(index)
             return
         if elapsed_ms >= _NAVIGATION_TIMEOUT_MS:
-            self._on_log(
-                f"Шаг {index + 1}: не дождался перехода за {_NAVIGATION_TIMEOUT_MS} мс, продолжаю",
-                "error",
-            )
+            self._on_log(_t("log_nav_timeout", n=index + 1, timeout=_NAVIGATION_TIMEOUT_MS), "error")
             self._continue_after_step(index)
             return
         QTimer.singleShot(
@@ -488,7 +473,7 @@ class ScenarioRunner:
             self._pause_requested = False
             self.running = False
             self.paused_at_index = index + 1
-            self._on_log(f"=== Сценарий поставлен на паузу после шага {index + 1} ===", "info")
+            self._on_log(_t("log_scenario_paused", n=index + 1), "info")
             self._on_paused(self.paused_at_index)
             return
 

@@ -10,7 +10,7 @@ import os
 import re
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-CALL = re.compile(r"""\b(?:t|tr|_t|translate)\(\s*["']([A-Za-z0-9_]+)["']\s*\)""")
+CALL = re.compile(r"""\b(?:t|tr|_t|translate)\(\s*["']([A-Za-z0-9_]+)["']\s*[),]""")
 # Legacy window nobody imports any more (the program runs src/ui/shell.py).
 SKIP = {os.path.join("src", "ui", "main_window.py"), os.path.join("src", "ui", "mixins", "theme_lang_mixin.py")}
 

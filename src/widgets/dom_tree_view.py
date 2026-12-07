@@ -8,13 +8,15 @@ scenario editor page) highlights the corresponding element in the browser.
 from PyQt6.QtCore import pyqtSignal, Qt
 from PyQt6.QtWidgets import QTreeWidget, QTreeWidgetItem, QHeaderView
 
+from ..core.i18n import text as _t
+
 
 class DomTreeView(QTreeWidget):
     hoveredSelectorChanged = pyqtSignal(str)  # empty string = clear the highlight
 
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.setHeaderLabels(["Тег", "Содержимое"])
+        self.retranslate(_t)
         self.setMouseTracking(True)
         self.viewport().setMouseTracking(True)
 
@@ -33,6 +35,8 @@ class DomTreeView(QTreeWidget):
         self.itemEntered.connect(self._on_item_entered)
         self._current_selector = ""
 
+    def retranslate(self, tr):
+        self.setHeaderLabels([tr("col_tag"), tr("col_dom_content")])
     def leaveEvent(self, event):
         super().leaveEvent(event)
         self._current_selector = ""
