@@ -41,6 +41,7 @@ LANGUAGES = {
     "kn": "ಕನ್ನಡ",
     "or": "ଓଡ଼ିଆ",
     "as": "অসমীয়া",
+    "si": "සිංහල",
 }
 RTL_LANGUAGES = {"ar", "ur", "fa", "ps"}
 
