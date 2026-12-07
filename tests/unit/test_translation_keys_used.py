@@ -11,8 +11,6 @@ import re
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 CALL = re.compile(r"""\b(?:t|tr|_t|translate)\(\s*["']([A-Za-z0-9_]+)["']\s*[),]""")
-# Legacy window nobody imports any more (the program runs src/ui/shell.py).
-SKIP = {os.path.join("src", "ui", "main_window.py"), os.path.join("src", "ui", "mixins", "theme_lang_mixin.py")}
 
 
 def _used(dirs):
@@ -20,7 +18,7 @@ def _used(dirs):
     for d in dirs:
         for path in glob.glob(os.path.join(ROOT, d, "**", "*.py"), recursive=True):
             rel = os.path.relpath(path, ROOT)
-            if rel in SKIP or f"{os.sep}venv{os.sep}" in path:
+            if f"{os.sep}venv{os.sep}" in path:
                 continue
             with open(path, encoding="utf-8") as f:
                 for key in CALL.findall(f.read()):

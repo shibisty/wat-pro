@@ -13,8 +13,6 @@ ALLOWED = {
     os.path.join("src", "core", "i18n.py"),          # language names in their own script
     os.path.join("launcher", "i18n.py"),
     os.path.join("src", "web", "randomizer_js.py"),  # sample data for form filling
-    os.path.join("src", "ui", "main_window.py"),     # legacy window, not imported
-    os.path.join("src", "ui", "mixins", "theme_lang_mixin.py"),
 }
 
 
