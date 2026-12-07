@@ -39,6 +39,7 @@ LANGUAGES = {
     "ne": "नेपाली",
     "ml": "മലയാളം",
     "kn": "ಕನ್ನಡ",
+    "or": "ଓଡ଼ିଆ",
 }
 RTL_LANGUAGES = {"ar", "ur", "fa", "ps"}
 
