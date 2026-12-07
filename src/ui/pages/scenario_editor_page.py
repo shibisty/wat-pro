@@ -309,6 +309,7 @@ class ScenarioEditorPage(
         # in the scenario create/edit dialog)
         address_pill = QFrame()
         address_pill.setObjectName("addressPill")
+        self.address_pill = address_pill  # the tour points at it
         pill_layout = QHBoxLayout(address_pill)
         pill_layout.setContentsMargins(2, 0, 6, 0)
         pill_layout.setSpacing(4)

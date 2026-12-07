@@ -32,6 +32,10 @@ DEFAULTS = {
     "close_on_start": True,
     "launch": {},            # launch option key -> value (only non-default ones)
     "window": {"width": 1100, "height": 760, "zoom": 1.0},
+    # accessibility.py: applied to the launcher and passed to the program
+    "accessibility": {},
+    "first_run_done": False,  # the first start asks for accessibility/language/theme
+    "tour_done": False,       # the launcher's short tour was shown
 }
 
 

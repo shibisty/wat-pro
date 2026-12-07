@@ -91,7 +91,35 @@ class LauncherController:
 
     # ---------------- launching ----------------
     def launch_args(self) -> list:
-        return launch_params.build_args(self.cfg.get("launch", {}))
+        from . import accessibility
+        return (launch_params.build_args(self.cfg.get("launch", {}))
+                + accessibility.to_args(self.cfg.get("accessibility")))
+
+    # ---------------- accessibility / first start ----------------
+    def accessibility(self) -> dict:
+        from . import accessibility
+        return accessibility.normalize(self.cfg.get("accessibility"))
+
+    def save_accessibility(self, values: dict) -> bool:
+        """Saves; returns True when the launcher must restart to apply it
+        (the UI scale and high contrast are set when the process starts)."""
+        from . import accessibility
+        new = accessibility.normalize(values)
+        running = accessibility.CURRENT
+        restart = (new["ui_scale"], new["high_contrast"]) != (running["ui_scale"], running["high_contrast"])
+        cfg = dict(self.cfg)
+        cfg["accessibility"] = new
+        self.cfg = cfg
+        launcher_config.save(cfg)
+        # focus frame and reduce motion work right away (scale/contrast after a restart)
+        accessibility.set_current(dict(new, ui_scale=running["ui_scale"], high_contrast=running["high_contrast"]))
+        return restart
+
+    def mark(self, key, value=True):
+        cfg = dict(self.cfg)
+        cfg[key] = value
+        self.cfg = cfg
+        launcher_config.save(cfg)
 
     def open_project(self, project_id: str) -> list:
         """Starts the program with the project; returns the argv used."""
@@ -109,7 +137,7 @@ class LauncherController:
 
     # ---------------- settings ----------------
     def save_settings(self, language, theme, auto_update, close_on_start, launch_values,
-                      update_url=None) -> dict:
+                      update_url=None, accessibility=None) -> dict:
         """Validates and saves. Returns {} on success, else {field: error_code}
         (launch option keys, or "update_url")."""
         import re
@@ -126,6 +154,9 @@ class LauncherController:
         cfg["auto_update"] = bool(auto_update)
         cfg["close_on_start"] = bool(close_on_start)
         cfg["launch"] = launch
+        if accessibility is not None:
+            from . import accessibility as a11y
+            cfg["accessibility"] = a11y.normalize(accessibility)
         if update_url is not None:
             cfg["update_url"] = update_url
         self.cfg = cfg

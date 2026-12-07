@@ -85,6 +85,11 @@ THEMES = {
 
 def build_stylesheet(theme_name: str) -> str:
     c = THEMES[theme_name]
+    from .accessibility import extra_qss  # focus frame (accessibility settings)
+    return _build(c) + extra_qss(c)
+
+
+def _build(c) -> str:
     return f"""
     * {{
         font-family: "Segoe UI", "Roboto", sans-serif;

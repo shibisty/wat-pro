@@ -105,6 +105,12 @@ class LauncherWindow(QMainWindow):
 
         self.apply_look()
         self._start_updates()
+        self._tour = None
+        # the first start: accessibility / language / theme, then the tour
+        if not self.c.cfg.get("first_run_done"):
+            QTimer.singleShot(250, self.first_run)
+        elif not self.c.cfg.get("tour_done"):
+            QTimer.singleShot(400, self.start_tour)
 
     # ---------------- look & texts ----------------
     def apply_look(self):
@@ -123,6 +129,8 @@ class LauncherWindow(QMainWindow):
         else:
             self._on_update_status(*self._update_state)
         self.settings_btn.setText("⚙  " + t("launcher_nav_settings"))
+        from .accessibility import name_icon_buttons
+        QTimer.singleShot(0, lambda: name_icon_buttons(self))
         self.start_btn.setText(t("launcher_btn_start"))
         self._load_home(colors)
 
@@ -152,10 +160,78 @@ class LauncherWindow(QMainWindow):
         if self.c.cfg.get("close_on_start", True):
             QTimer.singleShot(CLOSE_DELAY_MS, self.close)
 
+    # ---------------- first start, tour ----------------
+    def first_run(self):
+        from .first_run import FirstRunDialog
+        dlg = FirstRunDialog(self.c, self)
+        dlg.exec()  # closing it is also "done": the defaults stay
+        cfg = dict(self.c.cfg)
+        cfg["language"] = dlg.language_combo.currentData() or ""
+        cfg["theme"] = dlg.theme_combo.currentData() or "system"
+        cfg["first_run_done"] = True
+        self.c.cfg = cfg
+        from . import config as launcher_config
+        launcher_config.save(cfg)
+        self.c.reload_translations()
+        if self.c.save_accessibility(dlg.form.values()):
+            self.restart()  # the tour runs in the restarted launcher
+            return dlg
+        self.apply_look()
+        QTimer.singleShot(200, self.start_tour)
+        return dlg
+
+    def tour_steps(self):
+        from .tour import TourStep
+        t = self.c.t
+        return [
+            TourStep(None, t("tour_launcher_welcome_title"), t("tour_launcher_welcome")),
+            TourStep(lambda: self.start_btn, t("launcher_btn_start"), t("tour_launcher_start")),
+            TourStep(lambda: self.settings_btn, t("launcher_nav_settings"), t("tour_launcher_settings")),
+            TourStep(lambda: self.update_label if not self.check_btn.isVisible() else self.check_btn,
+                     t("launcher_updates"), t("tour_launcher_updates")),
+            TourStep(lambda: self.versions_label, t("tour_launcher_versions_title"), t("tour_launcher_versions")),
+            TourStep(lambda: self.view, t("tour_launcher_news_title"), t("tour_launcher_news")),
+        ]
+
+    def start_tour(self):
+        from . import accessibility
+        from .theming import THEMES
+        from .tour import Tour
+        if self._tour is not None or not self.isVisible():
+            return None
+        colors = THEMES[self.c.theme()]
+
+        def done(_completed):
+            self._tour = None
+            self.c.mark("tour_done")
+        self._tour = Tour(self, self.tour_steps(), self.c.t, on_done=done,
+                          reduce_motion=accessibility.CURRENT["reduce_motion"], accent=colors["primary"])
+        self._tour.start()
+        return self._tour
+
+    def restart(self):
+        """Start a new launcher and close this one (scale/contrast need a new process)."""
+        import sys
+        from PyQt6.QtCore import QProcess
+        if getattr(sys, "frozen", False):
+            QProcess.startDetached(sys.executable, sys.argv[1:])
+        else:
+            script = sys.argv[0] if sys.argv and sys.argv[0].endswith(".py") else None
+            args = [script, *sys.argv[1:]] if script else ["-m", "launcher", *sys.argv[1:]]
+            QProcess.startDetached(sys.executable, args)
+        self.close()
+
     def open_settings(self):
         dlg = SettingsDialog(self.c, self)
         if dlg.exec():
             self.apply_look()
+            if getattr(dlg, "needs_restart", False):
+                answer = QMessageBox.question(self, self.c.t("a11y_title"), self.c.t("a11y_restart_question"))
+                if answer == QMessageBox.StandardButton.Yes:
+                    self.restart()
+        elif getattr(dlg, "wants_tour", False):
+            QTimer.singleShot(100, self.start_tour)
+        return dlg
 
     # ---------------- program updates ----------------
     def _show_base_update_state(self):

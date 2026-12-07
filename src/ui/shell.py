@@ -5,7 +5,7 @@ connection, WebEngine HTTP profile) lives here and is passed down to the
 pages via self (AppShell is passed to each page as `app`).
 """
 
-from PyQt6.QtCore import Qt, QSettings
+from PyQt6.QtCore import Qt, QSettings, QTimer
 from PyQt6.QtGui import QIcon, QActionGroup
 from PyQt6.QtWidgets import (
     QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout,
@@ -245,6 +245,10 @@ class AppShell(QMainWindow):
         self.browser_fullscreen_action = self.view_menu.addAction("")
         self.browser_fullscreen_action.triggered.connect(editor.toggle_browser_fullscreen)
 
+        self.help_menu = menubar.addMenu("")
+        self.tour_action = self.help_menu.addAction("")
+        self.tour_action.triggered.connect(self.start_tour)
+
         self.languages_menu = menubar.addMenu("")
         self._language_actions = {}
         lang_group = QActionGroup(self)
@@ -358,7 +362,50 @@ class AppShell(QMainWindow):
         self.view_menu.setTitle(t("menu_view"))
         self.browser_fullscreen_action.setText(t("menu_browser_fullscreen") + "\tF11")
         self.languages_menu.setTitle(t("menu_languages"))
+        self.help_menu.setTitle(t("menu_help"))
+        self.tour_action.setText(t("menu_tour"))
+        from ..core.accessibility import name_icon_buttons
+        QTimer.singleShot(0, lambda: name_icon_buttons(self))
         
+    # ---------------- tour ----------------
+    def tour_steps(self):
+        from ..widgets.tour import TourStep
+        t = self.t
+        ed = self.pages["scenario_editor"]
+        return [
+            TourStep(None, t("tour_editor_welcome_title"), t("tour_editor_welcome")),
+            TourStep(lambda: self.project_label, t("tour_editor_project_title"), t("tour_editor_project")),
+            TourStep(lambda: ed.scenario_combo, t("tour_editor_scenario_title"), t("tour_editor_scenario")),
+            TourStep(lambda: ed.variables_combo, t("tour_editor_variables_title"), t("tour_editor_variables")),
+            TourStep(lambda: ed.steps_list, t("tour_editor_steps_title"), t("tour_editor_steps")),
+            TourStep(lambda: ed.add_viewport_btn, t("tour_editor_viewport_title"), t("tour_editor_viewport")),
+            TourStep(lambda: ed.play_btn, t("tour_editor_play_title"), t("tour_editor_play")),
+            TourStep(lambda: ed.address_pill, t("tour_editor_browser_title"), t("tour_editor_browser")),
+            TourStep(lambda: ed.width_spin, t("tour_editor_device_title"), t("tour_editor_device")),
+            TourStep(lambda: ed.tool_docks["code"], t("tour_editor_tools_title"), t("tour_editor_tools")),
+            TourStep(lambda: ed.console_dock, t("tour_editor_console_title"), t("tour_editor_console")),
+            TourStep(lambda: self.menuBar(), t("tour_editor_menu_title"), t("tour_editor_menu")),
+            TourStep(None, t("tour_editor_done_title"), t("tour_editor_done")),
+        ]
+
+    def start_tour(self):
+        from ..core import accessibility
+        from ..core.theming import THEMES
+        from ..widgets.tour import Tour
+        if getattr(self, "_tour", None) is not None:
+            return self._tour
+        self.switch_page("scenario_editor")
+
+        def done(_completed):
+            self._tour = None
+            self.settings.setValue("tour/editor_done", True)
+            self.settings.sync()
+        self._tour = Tour(self, self.tour_steps(), self.t, on_done=done,
+                          reduce_motion=accessibility.CURRENT["reduce_motion"],
+                          accent=THEMES[self.theme]["primary"])
+        self._tour.start()
+        return self._tour
+
     def open_mcp_dialog(self):
         from ..widgets.mcp_dialog import McpDialog
         dlg = McpDialog(self.t, live_enabled=self.options.mcp != "off", parent=self)
@@ -467,3 +514,5 @@ class AppShell(QMainWindow):
                     editor.log(self.t("log_launch_scenario_missing").format(id=scenario_id), "error")
         if opts.browser_fullscreen:
             QTimer.singleShot(300, editor.enter_browser_fullscreen)
+        elif not self.settings.value("tour/editor_done", False, type=bool):
+            QTimer.singleShot(700, self.start_tour)  # the first start: a short tour

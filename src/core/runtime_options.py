@@ -39,6 +39,10 @@ class RuntimeOptions:
     chromium_flags: str = None
     dev: bool = False
     mcp: str = None                  # "on" / "off" (MCP live-window level)
+    ui_scale: float = None           # accessibility (core/accessibility.py)
+    high_contrast: bool = False
+    focus_highlight: bool = False
+    reduce_motion: bool = False
     unknown: list = field(default_factory=list)
 
 
@@ -65,6 +69,10 @@ def build_parser(description="") -> argparse.ArgumentParser:
     p.add_argument("--chromium-flags", metavar="FLAGS", help="extra Chromium flags")
     p.add_argument("--dev", action="store_true", help="console window with the log")
     p.add_argument("--mcp", choices=("on", "off"), help="MCP live-window access")
+    p.add_argument("--ui-scale", type=float, metavar="X", help="accessibility: scale the interface (1.25, 1.5, 2)")
+    p.add_argument("--high-contrast", action="store_true", help="accessibility: high-contrast colours")
+    p.add_argument("--focus-highlight", action="store_true", help="accessibility: thick frame around the focus")
+    p.add_argument("--reduce-motion", action="store_true", help="accessibility: no UI animations")
     return p
 
 
@@ -90,9 +98,17 @@ def chromium_flags(opts: RuntimeOptions) -> list:
     return flags
 
 
+def accessibility_values(opts: RuntimeOptions) -> dict:
+    return {"ui_scale": opts.ui_scale or 1.0, "high_contrast": opts.high_contrast,
+            "focus_highlight": opts.focus_highlight, "reduce_motion": opts.reduce_motion}
+
+
 def apply_environment(opts: RuntimeOptions, environ=None):
     """Must run before QApplication / WebEngine start."""
     environ = os.environ if environ is None else environ
+    from . import accessibility
+    accessibility.set_current(accessibility_values(opts))
+    accessibility.apply_environment(environ)
     flags = chromium_flags(opts)
     if flags:
         existing = environ.get("QTWEBENGINE_CHROMIUM_FLAGS", "")

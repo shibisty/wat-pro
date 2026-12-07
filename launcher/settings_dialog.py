@@ -126,6 +126,20 @@ class SettingsDialog(QDialog):
         launch_layout.addWidget(self.preview)
         self.tabs.addTab(launch_tab, t("launcher_settings_launch"))
 
+        # ---- accessibility (also passed to the program) ----
+        from .accessibility_form import AccessibilityForm
+        a11y_tab = QWidget()
+        a11y_layout = QVBoxLayout(a11y_tab)
+        self.a11y_form = AccessibilityForm(controller.accessibility(), t, a11y_tab)
+        a11y_layout.addWidget(self.a11y_form)
+        self.tour_btn = QPushButton(t("tour_show_again"))
+        self.tour_btn.setAutoDefault(False)
+        self.tour_btn.clicked.connect(self._show_tour)
+        a11y_layout.addWidget(self.tour_btn)
+        a11y_layout.addStretch()
+        self.tabs.addTab(a11y_tab, t("a11y_title"))
+        self.wants_tour = False
+
         # ---- Claude (MCP): how to connect, nothing to set ----
         from . import mcp_config
         mcp_tab = QWidget()
@@ -242,11 +256,18 @@ class SettingsDialog(QDialog):
         self.preview.setToolTip(command)
         self._show_errors(errors)
 
+    def _show_tour(self):
+        self.wants_tour = True
+        self.reject()
+
     def save(self):
+        from . import accessibility
+        running = dict(accessibility.CURRENT)
         errors = self.c.save_settings(
             self.language_combo.currentData(), self.theme_combo.currentData(),
             self.auto_update_check.isChecked(), self.close_on_start_check.isChecked(),
             self.launch_values(), update_url=self.update_url_edit.text(),
+            accessibility=self.a11y_form.values(),
         )
         url_error = errors.pop("update_url", None)
         self.update_url_error.setVisible(bool(url_error))
@@ -258,4 +279,7 @@ class SettingsDialog(QDialog):
             self.tabs.setCurrentIndex(1)
             self._show_errors(errors)
             return
+        new = self.c.accessibility()
+        self.needs_restart = (new["ui_scale"], new["high_contrast"]) != (running["ui_scale"], running["high_contrast"])
+        accessibility.set_current(dict(new, ui_scale=running["ui_scale"], high_contrast=running["high_contrast"]))
         self.accept()

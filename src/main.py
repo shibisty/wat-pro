@@ -41,6 +41,9 @@ def run_gui(opts):
     if opts.dev:
         _open_dev_console()
     app = QApplication(sys.argv)
+    from .core import accessibility, theming
+    accessibility.apply_palettes(theming.THEMES)  # high contrast, before any stylesheet
+    accessibility.apply_app(app)
     app.setApplicationName(APP_NAME)
     app.setApplicationDisplayName(APP_FULL_NAME)
     app.setWindowIcon(QIcon(ICON_PATH))

@@ -33,6 +33,8 @@ def controller(tmp_path, monkeypatch):
     c = LauncherController(cfg=lc.load(), starter=lambda *args: started.append(list(args)),
                            api_factory=in_process_api)
     c.cfg["language"] = "en"
+    c.cfg["first_run_done"] = True  # the first-start window and the tour have tests of their own
+    c.cfg["tour_done"] = True
     c.reload_translations()
     c.started_args = started
     return c

@@ -133,6 +133,24 @@ optional: offline or with a broken update the installed version starts.
   rollback on failure), reuses unchanged files instead of downloading them,
   and postpones the install while the program is running.
 
+## Accessibility and the tour
+
+The **first start of the launcher** asks for the language, the theme and
+the accessibility settings, then shows a short tour of the launcher. The
+program shows its own tour the first time a project opens (again any time:
+**Help → Tour**; the launcher's: Settings → Accessibility → Show the tour).
+
+Accessibility (launcher **Settings → Accessibility**) applies to the
+launcher and is passed to the program like the launch options:
+`--ui-scale 1.25|1.5|1.75|2`, `--high-contrast` (black/white/yellow, or
+white/black/blue in the light theme), `--focus-highlight` (a thick frame on
+the focused control), `--reduce-motion` (no UI animations). Scale and
+contrast need a launcher restart (it offers one). Icon-only buttons always
+get an accessible name from their tooltip for screen readers.
+
+Code: `src/core/accessibility.py` (+ an identical `launcher/accessibility.py`),
+`src/widgets/tour.py` (+ `launcher/tour.py`), `launcher/first_run.py`.
+
 ## Mobile and desktop in one scenario
 
 The 📱 button next to the step buttons adds a **view switch** step
