@@ -29,6 +29,7 @@ LANGUAGES = {
     "uz": "Oʻzbek",
     "ms": "Bahasa Melayu",
     "tl": "Tagalog",
+    "ceb": "Cebuano",
 }
 RTL_LANGUAGES = {"ar", "ur", "fa", "ps"}
 
