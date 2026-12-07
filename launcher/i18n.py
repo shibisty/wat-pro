@@ -20,6 +20,7 @@ LANGUAGES = {
     "sr": "Српски", "hr": "Hrvatski", "pa": "ਪੰਜਾਬੀ", "ur": "اردو", "fa": "فارسی",
     "ps": "پښتو", "jv": "Basa Jawa", "te": "తెలుగు", "mr": "मराठी", "ta": "தமிழ்",
     "ha": "Hausa", "gu": "ગુજરાતી",
+    "ro": "Română",
 }
 RTL_LANGUAGES = {"ar", "ur", "fa", "ps"}
 
