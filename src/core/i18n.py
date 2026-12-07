@@ -158,6 +158,8 @@ def detect_system_language() -> str:
             return code
         if code.startswith("zh"):
             return "zh"
+        if code == "fil" and "tl" in SUPPORTED_LANGUAGES:  # Windows reports Filipino as fil_PH
+            return "tl"
     except Exception:
         pass
     return "en"
