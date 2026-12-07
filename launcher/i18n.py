@@ -32,6 +32,7 @@ LANGUAGES = {
     "ceb": "Cebuano",
     "su": "Basa Sunda",
     "yo": "Yorùbá",
+    "ig": "Igbo",
 }
 RTL_LANGUAGES = {"ar", "ur", "fa", "ps"}
 
