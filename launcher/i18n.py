@@ -33,6 +33,7 @@ LANGUAGES = {
     "su": "Basa Sunda",
     "yo": "Yorùbá",
     "ig": "Igbo",
+    "sn": "chiShona",
 }
 RTL_LANGUAGES = {"ar", "ur", "fa", "ps"}
 
