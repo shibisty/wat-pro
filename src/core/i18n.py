@@ -53,6 +53,7 @@ SUPPORTED_LANGUAGES = {
     "az": "Azərbaycan",
     "uz": "Oʻzbek",
     "ms": "Bahasa Melayu",
+    "tl": "Tagalog",
 }
 RTL_LANGUAGES = {"ar", "ur", "fa", "ps"}
 
@@ -98,6 +99,7 @@ ACCEPT_LANGUAGE_MAP = {
     "az": "az-AZ,az;q=0.9,en;q=0.8",
     "uz": "uz-UZ,uz;q=0.9,en;q=0.8",
     "ms": "ms-MY,ms;q=0.9,en;q=0.8",
+    "tl": "fil-PH,fil;q=0.9,tl;q=0.8,en;q=0.7",
 }
 
 # The BCP47 tag the page will see via navigator.language/languages
@@ -117,6 +119,7 @@ NAVIGATOR_LOCALE_MAP = {
     "az": "az-AZ",
     "uz": "uz-UZ",
     "ms": "ms-MY",
+    "tl": "fil-PH",
 }
 
 
