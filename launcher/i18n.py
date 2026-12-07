@@ -23,6 +23,7 @@ LANGUAGES = {
     "ro": "Română",
     "hu": "Magyar",
     "cs": "Čeština",
+    "el": "Ελληνικά",
 }
 RTL_LANGUAGES = {"ar", "ur", "fa", "ps"}
 
