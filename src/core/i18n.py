@@ -65,6 +65,7 @@ SUPPORTED_LANGUAGES = {
     "ml": "മലയാളം",
     "kn": "ಕನ್ನಡ",
     "or": "ଓଡ଼ିଆ",
+    "as": "অসমীয়া",
 }
 RTL_LANGUAGES = {"ar", "ur", "fa", "ps"}
 
@@ -122,6 +123,7 @@ ACCEPT_LANGUAGE_MAP = {
     "ml": "ml-IN,ml;q=0.9,en;q=0.8",
     "kn": "kn-IN,kn;q=0.9,en;q=0.8",
     "or": "or-IN,or;q=0.9,en;q=0.8",
+    "as": "as-IN,as;q=0.9,en;q=0.8",
 }
 
 # The BCP47 tag the page will see via navigator.language/languages
@@ -153,6 +155,7 @@ NAVIGATOR_LOCALE_MAP = {
     "ml": "ml-IN",
     "kn": "kn-IN",
     "or": "or-IN",
+    "as": "as-IN",
 }
 
 
