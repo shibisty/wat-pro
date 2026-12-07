@@ -59,6 +59,7 @@ SUPPORTED_LANGUAGES = {
     "yo": "Yorùbá",
     "ig": "Igbo",
     "sn": "chiShona",
+    "mg": "Malagasy",
 }
 RTL_LANGUAGES = {"ar", "ur", "fa", "ps"}
 
@@ -110,6 +111,7 @@ ACCEPT_LANGUAGE_MAP = {
     "yo": "yo-NG,yo;q=0.9,en;q=0.8",
     "ig": "ig-NG,ig;q=0.9,en;q=0.8",
     "sn": "sn-ZW,sn;q=0.9,en;q=0.8",
+    "mg": "mg-MG,mg;q=0.9,en;q=0.8",
 }
 
 # The BCP47 tag the page will see via navigator.language/languages
@@ -135,6 +137,7 @@ NAVIGATOR_LOCALE_MAP = {
     "yo": "yo-NG",
     "ig": "ig-NG",
     "sn": "sn-ZW",
+    "mg": "mg-MG",
 }
 
 

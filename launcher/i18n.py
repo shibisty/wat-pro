@@ -34,6 +34,7 @@ LANGUAGES = {
     "yo": "Yorùbá",
     "ig": "Igbo",
     "sn": "chiShona",
+    "mg": "Malagasy",
 }
 RTL_LANGUAGES = {"ar", "ur", "fa", "ps"}
 
